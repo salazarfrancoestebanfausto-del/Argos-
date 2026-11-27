@@ -188,7 +188,7 @@ object Model {
         con.setRequestProperty("Content-Type", "application/json")
         con.doOutput = true
         con.connectTimeout = 8000
-        con.readTimeout = 30000
+        con.readTimeout = 120000
         con.outputStream.use { it.write(cuerpo.toString().toByteArray()) }
 
         val code = con.responseCode
