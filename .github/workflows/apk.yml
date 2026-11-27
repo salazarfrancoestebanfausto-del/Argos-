@@ -11,9 +11,17 @@ jobs:
         with: { gradle-version: '8.7' }
       - name: llave
         run: |
+          ok=0
           if [ -n "${{ secrets.KEYSTORE_B64 }}" ]; then
-            echo "${{ secrets.KEYSTORE_B64 }}" | tr -d '\n\r ' | base64 -d > app/argos.jks
-          else
+            echo "${{ secrets.KEYSTORE_B64 }}" \
+              | sed 's/===LLAVE-\(INICIO\|FIN\)===//g' \
+              | tr -cd 'A-Za-z0-9+/=' \
+              | base64 -d > app/argos.jks 2>/dev/null && ok=1 || ok=0
+            if [ "$ok" = "1" ] && ! keytool -list -keystore app/argos.jks -storepass argos123 >/dev/null 2>&1; then
+              ok=0
+            fi
+          fi
+          if [ "$ok" = "0" ]; then
             keytool -genkeypair -v -keystore app/argos.jks -alias argos \
               -keyalg RSA -keysize 4096 -validity 10000 \
               -storepass argos123 -keypass argos123 -dname "CN=Argos, O=Argos, C=MX"
@@ -22,6 +30,7 @@ jobs:
             cat argos.jks.b64
             echo ""
             echo "===LLAVE-FIN==="
+            echo "::warning::Secreto inválido. Se generó llave nueva, actualiza KEYSTORE_B64."
           fi
       - run: gradle assembleRelease --no-daemon
         env: { KS_PASS: argos123 }
