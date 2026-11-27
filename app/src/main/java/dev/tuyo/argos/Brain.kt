@@ -1,10 +1,13 @@
 package dev.tuyo.argos
 
 import android.content.Context
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
+import java.util.concurrent.TimeUnit
 
 object Model {
 
@@ -15,6 +18,11 @@ object Model {
         "{\"action\":\"type\",\"text\":\"\"} {\"action\":\"back\"} {\"action\":\"open\",\"text\":\"app\"}\n" +
         "{\"action\":\"done\",\"text\":\"\"} {\"action\":\"ask\",\"text\":\"\"}\n" +
         "REGLAS DEL DUEÑO (mandan sobre todo):\n"
+
+    private val cliente = OkHttpClient.Builder()
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(180, TimeUnit.SECONDS)
+        .build()
 
     fun call(c: Context, img: String, reglas: String, orden: String, hecho: String): String? {
         return runCatching {
@@ -50,31 +58,27 @@ object Model {
             cuerpo.put("max_tokens", 160)
             cuerpo.put("messages", mensajes)
 
-            val con = URL(Config.url(c)).openConnection() as HttpURLConnection
-            con.requestMethod = "POST"
-            con.setRequestProperty("Content-Type", "application/json")
-            con.setRequestProperty("Authorization", "Bearer " + Config.key(c))
-            con.doOutput = true
-            con.connectTimeout = 15000
-            con.readTimeout = 180000
-            con.outputStream.use { it.write(cuerpo.toString().toByteArray()) }
+            val peticion = Request.Builder()
+                .url(Config.url(c))
+                .post(cuerpo.toString().toRequestBody("application/json".toMediaType()))
+                .build()
 
-            val txt = con.inputStream.bufferedReader().readText()
-            val raiz = JSONObject(txt)
-            raiz.getJSONArray("choices").getJSONObject(0)
-                .getJSONObject("message").getString("content")
+            cliente.newCall(peticion).execute().use { r ->
+                val txt = r.body?.string() ?: ""
+                val raiz = JSONObject(txt)
+                raiz.getJSONArray("choices").getJSONObject(0)
+                    .getJSONObject("message").getString("content")
+            }
         }.getOrNull()
     }
 
     fun ping(c: Context): String {
         return runCatching {
             val base = Config.url(c).substringBefore("/v1/")
-            val con = URL(base + "/health").openConnection() as HttpURLConnection
-            con.connectTimeout = 5000
-            con.readTimeout = 5000
-            val code = con.responseCode
-            if (code in 200..299) "conecta (" + code + ")"
-            else "error " + code
+            val peticion = Request.Builder().url(base + "/health").get().build()
+            cliente.newCall(peticion).execute().use { r ->
+                if (r.isSuccessful) "conecta (" + r.code + ")" else "error " + r.code
+            }
         }.getOrElse { "falla: " + it.javaClass.simpleName }
     }
 }
