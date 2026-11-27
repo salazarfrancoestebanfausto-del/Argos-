@@ -173,29 +173,14 @@ object Model {
         }.getOrNull()
 
     fun ping(c: Context): String = runCatching {
-        val msg = JSONObject()
-        msg.put("role", "user")
-        msg.put("content", "di ok")
-        val lista = JSONArray()
-        lista.put(msg)
-        val cuerpo = JSONObject()
-        cuerpo.put("model", Config.modelo(c))
-        cuerpo.put("max_tokens", 8)
-        cuerpo.put("messages", lista)
-
-        val con = URL(Config.url(c)).openConnection() as HttpURLConnection
-        con.requestMethod = "POST"
-        con.setRequestProperty("Content-Type", "application/json")
-        con.doOutput = true
-        con.connectTimeout = 8000
-        con.readTimeout = 120000
-        con.outputStream.use { it.write(cuerpo.toString().toByteArray()) }
-
+        val base = Config.url(c).substringBefore("/v1/")
+        val con = URL(base + "/health").openConnection() as HttpURLConnection
+        con.connectTimeout = 5000
+        con.readTimeout = 5000
         val code = con.responseCode
         if (code in 200..299) "conecta (" + code + ")"
         else "error " + code
     }.getOrElse { "falla: " + it.javaClass.simpleName }
-}
 
 object Opener {
 
