@@ -12,7 +12,7 @@ jobs:
       - name: llave
         run: |
           if [ -n "${{ secrets.KEYSTORE_B64 }}" ]; then
-            echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > app/argos.jks
+            echo "${{ secrets.KEYSTORE_B64 }}" | tr -d '\n\r ' | base64 -d > app/argos.jks
           else
             keytool -genkeypair -v -keystore app/argos.jks -alias argos \
               -keyalg RSA -keysize 4096 -validity 10000 \
