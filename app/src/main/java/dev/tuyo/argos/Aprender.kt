@@ -13,11 +13,13 @@ object Aprender {
             db.rawQuery(
                 "SELECT pkg, accion, COUNT(*) n FROM obs " +
                 "WHERE t > ? AND pkg IS NOT NULL GROUP BY pkg, accion " +
-                "HAVING n >= 3 ORDER BY n DESC LIMIT 15", arrayOf(desde)
+                "HAVING n >= 3 ORDER BY n DESC LIMIT 15",
+                arrayOf(desde.toString())
             ).use { cur ->
                 while (cur.moveToNext()) subir(db, cur.getString(1), cur.getString(0), cur.getInt(2))
             }
-            db.execSQL("DELETE FROM obs WHERE t < ?", arrayOf(desde - 60L * 86_400_000L))
+            db.execSQL("DELETE FROM obs WHERE t < ?",
+                arrayOf((desde - 60L * 86_400_000L).toString()))
         }
     }
 
