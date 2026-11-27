@@ -39,10 +39,26 @@ data class Action(
 
 object Config {
     private const val F = "cfg"
-    fun url(c: Context): String = c.getSharedPreferences(F, 0)
-        .getString("url", "http://127.0.0.1:8080/v1/chat/completions") ?: ""
+
+    private fun ipLocal(): String = runCatching {
+        java.net.NetworkInterface.getNetworkInterfaces().toList()
+            .filter { it.isUp && !it.isLoopback }
+            .flatMap { it.inetAddresses.toList() }
+            .filterIsInstance<java.net.Inet4Address>()
+            .first { it.hostAddress?.startsWith("192.168.") == true ||
+                it.hostAddress?.startsWith("10.") == true }
+            .hostAddress ?: "127.0.0.1"
+    }.getOrDefault("127.0.0.1")
+
+    fun url(c: Context): String {
+        val manual = c.getSharedPreferences(F, 0).getString("url", "") ?: ""
+        if (manual.isNotBlank()) return manual
+        return "http://" + ipLocal() + ":8080/v1/chat/completions"
+    }
+
     fun key(c: Context): String =
         c.getSharedPreferences(F, 0).getString("key", "local") ?: "local"
+
     fun modelo(c: Context): String =
         c.getSharedPreferences(F, 0).getString("modelo", "local") ?: "local"
 }
