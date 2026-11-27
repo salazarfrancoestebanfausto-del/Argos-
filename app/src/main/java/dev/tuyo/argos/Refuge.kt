@@ -1,4 +1,3 @@
-
 package dev.tuyo.argos
 
 import android.app.Activity
