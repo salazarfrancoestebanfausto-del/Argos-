@@ -10,7 +10,6 @@ import android.content.ComponentName
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
@@ -21,8 +20,6 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 class Overlay : Service() {
 
@@ -33,8 +30,6 @@ class Overlay : Service() {
     private var panel: View? = null
     private var aviso: View? = null
     private val h = Handler(Looper.getMainLooper())
-
-    @Volatile private var corriendo = false
     private var escuchando = false
     private var hold = false
 
@@ -42,14 +37,7 @@ class Overlay : Service() {
         Ear(this).apply {
             alTexto = { txt -> escuchando = false; barra("«" + txt + "»"); orden(txt) }
             alNivel = { v -> if (escuchando) barra(if (v < 0f) "no te oí" else "escuchando…") }
-            alFallo = { f ->
-                escuchando = false
-                barra(
-                    if (f == Ear.Fallo.MIC_OCUPADO) "micrófono ocupado"
-                    else if (f == Ear.Fallo.SIN_PERMISO) "falta permiso de micrófono"
-                    else if (f == Ear.Fallo.RED) "sin red"
-                    else "voz no disponible")
-            }
+            alFallo = { escuchando = false; barra("voz no disponible") }
         }
     }
 
@@ -61,4 +49,207 @@ class Overlay : Service() {
             ponerBoton()
             Thread { Opener.build(this); Refuge.restaurar(this) }.start()
             runCatching {
-                val info = JobInfo.Builder(7, ComponentName
+                val info = JobInfo.Builder(7, ComponentName(this, Destilar::class.java))
+                    .setRequiresCharging(true)
+                    .setPeriodic(24L * 3600_000L).build()
+                getSystemService(JobScheduler::class.java).schedule(info)
+            }
+        }
+        return START_STICKY
+    }
+
+    private fun notificacion(): Notification {
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel("a", "Argos", NotificationManager.IMPORTANCE_LOW))
+        return Notification.Builder(this, "a")
+            .setSmallIcon(android.R.drawable.ic_menu_view)
+            .setContentTitle("Argos")
+            .setContentText("activo")
+            .setOngoing(true)
+            .build()
+    }
+
+    private fun ponerBoton() {
+        val d = resources.displayMetrics.density
+        val t = (58 * d).toInt()
+        val v = Eye(this)
+        val lp = WindowManager.LayoutParams(t, t,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT)
+        lp.gravity = Gravity.TOP or Gravity.START
+        lp.x = 900
+        lp.y = 1400
+
+        var sx = 0f
+        var sy = 0f
+        var ox = 0
+        var oy = 0
+        var movio = false
+
+        v.setOnTouchListener { _, e ->
+            val p = v.layoutParams as WindowManager.LayoutParams
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+                sx = e.rawX
+                sy = e.rawY
+                ox = p.x
+                oy = p.y
+                movio = false
+                hold = true
+                h.postDelayed({ if (hold && !movio) { hold = false; hablar() } }, 450)
+            }
+            if (e.actionMasked == MotionEvent.ACTION_MOVE) {
+                if (Math.abs(e.rawX - sx) + Math.abs(e.rawY - sy) > 12) movio = true
+                p.x = ox + (e.rawX - sx).toInt()
+                p.y = oy + (e.rawY - sy).toInt()
+                wm.updateViewLayout(v, p)
+            }
+            if (e.actionMasked == MotionEvent.ACTION_UP) {
+                h.removeCallbacksAndMessages(null)
+                if (escuchando) ear.parar()
+                else if (!movio && hold) { hold = false; abrirPanel() }
+            }
+            if (e.actionMasked == MotionEvent.ACTION_CANCEL) {
+                hold = false
+                escuchando = false
+                ear.cancelar()
+                h.removeCallbacksAndMessages(null)
+            }
+            true
+        }
+        wm.addView(v, lp)
+        boton = v
+    }
+
+    private fun hablar() {
+        escuchando = true
+        barra("habla")
+        ear.start()
+    }
+
+    private fun barra(txt: String) {
+        aviso?.let { runCatching { wm.removeView(it) } }
+        val d = resources.displayMetrics.density
+        val tv = TextView(this)
+        tv.text = txt
+        tv.setTextColor(0xFFE6EDF3.toInt())
+        tv.textSize = 11f
+        tv.setPadding((d * 12).toInt(), (d * 8).toInt(), (d * 12).toInt(), (d * 8).toInt())
+        val fondo = GradientDrawable()
+        fondo.cornerRadius = d * 12
+        fondo.setColor(0xFF0E1216.toInt())
+        fondo.setStroke((d * 1).toInt(), 0xFF22303A.toInt())
+        tv.background = fondo
+
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT)
+        lp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        lp.y = 120
+
+        runCatching { wm.addView(tv, lp) }
+        aviso = tv
+        h.postDelayed({
+            if (aviso === tv) { runCatching { wm.removeView(tv) }; aviso = null }
+        }, 1600)
+    }
+
+    private fun abrirPanel() {
+        panel?.let { runCatching { wm.removeView(it) }; panel = null; return }
+        val d = resources.displayMetrics.density
+        val raiz = LinearLayout(this)
+        raiz.orientation = LinearLayout.VERTICAL
+        raiz.setPadding((d * 14).toInt(), (d * 12).toInt(), (d * 14).toInt(), (d * 18).toInt())
+        val fondo = GradientDrawable()
+        fondo.setColor(0xFF0E1216.toInt())
+        fondo.cornerRadius = d * 20
+        fondo.setStroke((d * 1).toInt(), 0xFF22303A.toInt())
+        raiz.background = fondo
+
+        val titulo = TextView(this)
+        titulo.text = "ARGOS"
+        titulo.setTextColor(0xFF22D3EE.toInt())
+        titulo.textSize = 11f
+        raiz.addView(titulo)
+
+        val reglas = EditText(this)
+        reglas.setText(Rules.load(this))
+        reglas.textSize = 10f
+        reglas.setTextColor(0xFFAEB6BF.toInt())
+        reglas.setBackgroundColor(0xFF0B0F13.toInt())
+        reglas.minLines = 4
+        raiz.addView(reglas)
+
+        val pedido = EditText(this)
+        pedido.hint = "pídele algo"
+        pedido.textSize = 11f
+        pedido.setTextColor(0xFFE6EDF3.toInt())
+        pedido.setBackgroundColor(0xFF0B0F13.toInt())
+        raiz.addView(pedido)
+
+        val log = TextView(this)
+        log.setTextColor(0xFF8B949E.toInt())
+        log.textSize = 10f
+        log.minLines = 3
+
+        val fila = LinearLayout(this)
+        fila.orientation = LinearLayout.HORIZONTAL
+
+        val ir = Button(this)
+        ir.text = "IR"
+        ir.textSize = 11f
+        ir.isAllCaps = false
+        ir.setOnClickListener {
+            Rules.save(this, reglas.text.toString())
+            val t = pedido.text.toString().trim()
+            if (t.isNotEmpty()) { pedido.setText(""); Loop.lanzar(this, t, log) }
+        }
+        fila.addView(ir, LinearLayout.LayoutParams(0, (d * 44).toInt(), 1f))
+
+        val parar = Button(this)
+        parar.text = "PARAR"
+        parar.textSize = 11f
+        parar.isAllCaps = false
+        parar.setOnClickListener { Loop.corriendo = false; log.text = "detenido" }
+        fila.addView(parar, LinearLayout.LayoutParams(0, (d * 44).toInt(), 1f))
+
+        raiz.addView(fila)
+        raiz.addView(log)
+
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT)
+        lp.gravity = Gravity.BOTTOM
+        lp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+
+        runCatching { wm.addView(raiz, lp) }
+        panel = raiz
+    }
+
+    private fun orden(t: String) {
+        val p = panel as? LinearLayout
+        val log = p?.getChildAt(p.childCount - 1) as? TextView
+        Loop.lanzar(this, t, log)
+    }
+
+    override fun onTaskRemoved(root: Intent?) {
+        Refuge.respaldar(this)
+        runCatching { startForegroundService(Intent(this, Overlay::class.java)) }
+        super.onTaskRemoved(root)
+    }
+
+    override fun onDestroy() {
+        vivo = false
+        super.onDestroy()
+    }
+
+    override fun onBind(i: Intent?) = null
+}
