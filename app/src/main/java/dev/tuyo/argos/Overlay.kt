@@ -18,7 +18,6 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
-import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -173,7 +172,7 @@ class Overlay : Service() {
     private fun abrirPanel() {
         panel?.let { runCatching { wm.removeView(it) }; panel = null; return }
         val d = resources.displayMetrics.density
-        val ancho = (280 * d).toInt()
+        val ancho = (290 * d).toInt()
 
         val raiz = LinearLayout(this)
         raiz.orientation = LinearLayout.VERTICAL
@@ -192,24 +191,72 @@ class Overlay : Service() {
             PixelFormat.TRANSLUCENT)
         lp.gravity = Gravity.TOP or Gravity.START
         lp.x = (16 * d).toInt()
-        lp.y = (200 * d).toInt()
+        lp.y = (60 * d).toInt()
         lp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+
+        val log = TextView(this)
+        log.setTextColor(0xFF8B949E.toInt())
+        log.textSize = 9f
+        log.maxLines = 3
+
+        val reglas = EditText(this)
+        reglas.setText(Rules.load(this))
+        reglas.textSize = 10f
+        reglas.setTextColor(0xFFAEB6BF.toInt())
+        reglas.setBackgroundColor(0xFF0B0F13.toInt())
+        reglas.minLines = 3
+
+        val pedido = EditText(this)
+        pedido.hint = "pídele algo"
+        pedido.textSize = 11f
+        pedido.setTextColor(0xFFE6EDF3.toInt())
+        pedido.setBackgroundColor(0xFF0B0F13.toInt())
+        pedido.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND
+
+        val enviar = {
+            val t = pedido.text.toString().trim()
+            if (t.isNotEmpty()) {
+                Rules.save(this, reglas.text.toString())
+                pedido.setText("")
+                Loop.lanzar(this, t, log)
+            }
+        }
+
+        pedido.setOnEditorActionListener { _, _, _ -> enviar(); true }
 
         val cabecera = LinearLayout(this)
         cabecera.orientation = LinearLayout.HORIZONTAL
-        cabecera.setPadding(0, 0, 0, (d * 6).toInt())
 
         val titulo = TextView(this)
-        titulo.text = "ARGOS  ⋮⋮"
+        titulo.text = "ARGOS ⋮⋮"
         titulo.setTextColor(0xFF22D3EE.toInt())
         titulo.textSize = 11f
         cabecera.addView(titulo, LinearLayout.LayoutParams(0, -2, 1f))
 
+        val ir = TextView(this)
+        ir.text = "  IR  "
+        ir.setTextColor(0xFF04222A.toInt())
+        ir.textSize = 11f
+        ir.setPadding((d * 8).toInt(), (d * 5).toInt(), (d * 8).toInt(), (d * 5).toInt())
+        val fondoIr = GradientDrawable()
+        fondoIr.cornerRadius = d * 8
+        fondoIr.setColor(0xFF22D3EE.toInt())
+        ir.background = fondoIr
+        ir.setOnClickListener { enviar() }
+        cabecera.addView(ir)
+
+        val parar = TextView(this)
+        parar.text = "  ■  "
+        parar.setTextColor(0xFFEF4444.toInt())
+        parar.textSize = 11f
+        parar.setPadding((d * 8).toInt(), (d * 5).toInt(), (d * 8).toInt(), (d * 5).toInt())
+        parar.setOnClickListener { Loop.corriendo = false; log.text = "detenido" }
+        cabecera.addView(parar)
+
         val cerrar = TextView(this)
-        cerrar.text = "✕"
+        cerrar.text = "  ✕  "
         cerrar.setTextColor(0xFF8B949E.toInt())
-        cerrar.textSize = 13f
-        cerrar.setPadding((d * 8).toInt(), 0, (d * 4).toInt(), 0)
+        cerrar.textSize = 11f
         cerrar.setOnClickListener { runCatching { wm.removeView(raiz) }; panel = null }
         cabecera.addView(cerrar)
 
@@ -217,7 +264,7 @@ class Overlay : Service() {
         var dy = 0
         var px0 = 0f
         var py0 = 0f
-        cabecera.setOnTouchListener { _, e ->
+        titulo.setOnTouchListener { _, e ->
             if (e.actionMasked == MotionEvent.ACTION_DOWN) {
                 px0 = e.rawX
                 py0 = e.rawY
@@ -233,49 +280,8 @@ class Overlay : Service() {
         }
 
         raiz.addView(cabecera)
-
-        val reglas = EditText(this)
-        reglas.setText(Rules.load(this))
-        reglas.textSize = 10f
-        reglas.setTextColor(0xFFAEB6BF.toInt())
-        reglas.setBackgroundColor(0xFF0B0F13.toInt())
-        reglas.minLines = 3
         raiz.addView(reglas)
-
-        val pedido = EditText(this)
-        pedido.hint = "pídele algo"
-        pedido.textSize = 11f
-        pedido.setTextColor(0xFFE6EDF3.toInt())
-        pedido.setBackgroundColor(0xFF0B0F13.toInt())
         raiz.addView(pedido)
-
-        val log = TextView(this)
-        log.setTextColor(0xFF8B949E.toInt())
-        log.textSize = 9f
-        log.maxLines = 3
-
-        val fila = LinearLayout(this)
-        fila.orientation = LinearLayout.HORIZONTAL
-
-        val ir = Button(this)
-        ir.text = "IR"
-        ir.textSize = 11f
-        ir.isAllCaps = false
-        ir.setOnClickListener {
-            Rules.save(this, reglas.text.toString())
-            val t = pedido.text.toString().trim()
-            if (t.isNotEmpty()) { pedido.setText(""); Loop.lanzar(this, t, log) }
-        }
-        fila.addView(ir, LinearLayout.LayoutParams(0, (d * 42).toInt(), 1f))
-
-        val parar = Button(this)
-        parar.text = "PARAR"
-        parar.textSize = 11f
-        parar.isAllCaps = false
-        parar.setOnClickListener { Loop.corriendo = false; log.text = "detenido" }
-        fila.addView(parar, LinearLayout.LayoutParams(0, (d * 42).toInt(), 1f))
-
-        raiz.addView(fila)
         raiz.addView(log)
 
         runCatching { wm.addView(raiz, lp) }
