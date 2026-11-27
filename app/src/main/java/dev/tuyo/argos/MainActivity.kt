@@ -30,17 +30,21 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        val l = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(48, 90, 48, 48)
-            setBackgroundColor(0xFF0B0D10.toInt())
-        }
-        l.addView(TextView(this).apply {
-            text = "ARGOS"; setTextColor(0xFF22D3EE.toInt()); textSize = 22f
-        })
-        estado = TextView(this).apply {
-            setTextColor(0xFF8B949E.toInt()); textSize = 12f; setPadding(0, 24, 0, 24)
-        }
+        val l = LinearLayout(this)
+        l.orientation = LinearLayout.VERTICAL
+        l.setPadding(48, 90, 48, 48)
+        l.setBackgroundColor(0xFF0B0D10.toInt())
+
+        val titulo = TextView(this)
+        titulo.text = "ARGOS"
+        titulo.setTextColor(0xFF22D3EE.toInt())
+        titulo.textSize = 22f
+        l.addView(titulo)
+
+        estado = TextView(this)
+        estado.setTextColor(0xFF8B949E.toInt())
+        estado.textSize = 12f
+        estado.setPadding(0, 24, 0, 24)
         l.addView(estado)
 
         l.addView(boton("Comprobación completa") {
@@ -48,7 +52,7 @@ class MainActivity : AppCompatActivity() {
         })
         l.addView(boton("1 · Quedar encima") {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                Uri.parse("package:$packageName")))
+                Uri.parse("package:" + packageName)))
         })
         l.addView(boton("2 · Pulsar por mí") {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
@@ -60,8 +64,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        estado.text = (if (Settings.canDrawOverlays(this)) "✓" else "✗") +
-            " encima   " + (if (Hand.inst != null) "✓" else "✗") + " accesibilidad"
+        val a = if (Settings.canDrawOverlays(this)) "✓" else "✗"
+        val b = if (Hand.inst != null) "✓" else "✗"
+        estado.text = a + " encima   " + b + " accesibilidad"
     }
 
     private fun seguir() {
@@ -70,17 +75,19 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             return
         }
-        captura.launch(getSystemService(MediaProjectionManager::class.java)
-            .createScreenCaptureIntent())
+        val mpm = getSystemService(MediaProjectionManager::class.java)
+        captura.launch(mpm.createScreenCaptureIntent())
     }
 
-    private fun boton(t: String, f: () -> Unit) = Button(this).apply {
-        text = t
-        textSize = 12f
-        textAllCaps = false
-        setOnClickListener { f() }
-        layoutParams = LinearLayout.LayoutParams(
+    private fun boton(t: String, f: () -> Unit): Button {
+        val b = Button(this)
+        b.text = t
+        b.textSize = 12f
+        b.isAllCaps = false
+        b.setOnClickListener { f() }
+        b.layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 130)
+        return b
     }
 }
 
