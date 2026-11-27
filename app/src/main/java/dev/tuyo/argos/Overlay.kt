@@ -162,27 +162,74 @@ class Overlay : Service() {
     private fun abrirPanel() {
         panel?.let { runCatching { wm.removeView(it) }; panel = null; return }
         val d = resources.displayMetrics.density
+        val ancho = (280 * d).toInt()
+
         val raiz = LinearLayout(this)
         raiz.orientation = LinearLayout.VERTICAL
-        raiz.setPadding((d * 14).toInt(), (d * 12).toInt(), (d * 14).toInt(), (d * 18).toInt())
+        raiz.setPadding((d * 12).toInt(), (d * 8).toInt(), (d * 12).toInt(), (d * 12).toInt())
         val fondo = GradientDrawable()
         fondo.setColor(0xFF0E1216.toInt())
-        fondo.cornerRadius = d * 20
+        fondo.cornerRadius = d * 16
         fondo.setStroke((d * 1).toInt(), 0xFF22303A.toInt())
         raiz.background = fondo
 
+        val lp = WindowManager.LayoutParams(
+            ancho,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT)
+        lp.gravity = Gravity.TOP or Gravity.START
+        lp.x = (16 * d).toInt()
+        lp.y = (200 * d).toInt()
+        lp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+
+        val cabecera = LinearLayout(this)
+        cabecera.orientation = LinearLayout.HORIZONTAL
+        cabecera.setPadding(0, 0, 0, (d * 6).toInt())
+
         val titulo = TextView(this)
-        titulo.text = "ARGOS"
+        titulo.text = "ARGOS  ⋮⋮"
         titulo.setTextColor(0xFF22D3EE.toInt())
         titulo.textSize = 11f
-        raiz.addView(titulo)
+        titulo.isClickable = true
+        cabecera.addView(titulo, LinearLayout.LayoutParams(0, -2, 1f))
+
+        val cerrar = TextView(this)
+        cerrar.text = "✕"
+        cerrar.setTextColor(0xFF8B949E.toInt())
+        cerrar.textSize = 13f
+        cerrar.setPadding((d * 8).toInt(), 0, (d * 4).toInt(), 0)
+        cerrar.setOnClickListener { runCatching { wm.removeView(raiz) }; panel = null }
+        cabecera.addView(cerrar)
+
+        var dx = 0
+        var dy = 0
+        var px0 = 0f
+        var py0 = 0f
+        cabecera.setOnTouchListener { _, e ->
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+                px0 = e.rawX
+                py0 = e.rawY
+                dx = lp.x
+                dy = lp.y
+            }
+            if (e.actionMasked == MotionEvent.ACTION_MOVE) {
+                lp.x = dx + (e.rawX - px0).toInt()
+                lp.y = dy + (e.rawY - py0).toInt()
+                runCatching { wm.updateViewLayout(raiz, lp) }
+            }
+            true
+        }
+
+        raiz.addView(cabecera)
 
         val reglas = EditText(this)
         reglas.setText(Rules.load(this))
         reglas.textSize = 10f
         reglas.setTextColor(0xFFAEB6BF.toInt())
         reglas.setBackgroundColor(0xFF0B0F13.toInt())
-        reglas.minLines = 4
+        reglas.minLines = 3
         raiz.addView(reglas)
 
         val pedido = EditText(this)
@@ -194,8 +241,8 @@ class Overlay : Service() {
 
         val log = TextView(this)
         log.setTextColor(0xFF8B949E.toInt())
-        log.textSize = 10f
-        log.minLines = 3
+        log.textSize = 9f
+        log.maxLines = 3
 
         val fila = LinearLayout(this)
         fila.orientation = LinearLayout.HORIZONTAL
@@ -209,26 +256,17 @@ class Overlay : Service() {
             val t = pedido.text.toString().trim()
             if (t.isNotEmpty()) { pedido.setText(""); Loop.lanzar(this, t, log) }
         }
-        fila.addView(ir, LinearLayout.LayoutParams(0, (d * 44).toInt(), 1f))
+        fila.addView(ir, LinearLayout.LayoutParams(0, (d * 42).toInt(), 1f))
 
         val parar = Button(this)
         parar.text = "PARAR"
         parar.textSize = 11f
         parar.isAllCaps = false
         parar.setOnClickListener { Loop.corriendo = false; log.text = "detenido" }
-        fila.addView(parar, LinearLayout.LayoutParams(0, (d * 44).toInt(), 1f))
+        fila.addView(parar, LinearLayout.LayoutParams(0, (d * 42).toInt(), 1f))
 
         raiz.addView(fila)
         raiz.addView(log)
-
-        val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
-            PixelFormat.TRANSLUCENT)
-        lp.gravity = Gravity.BOTTOM
-        lp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
 
         runCatching { wm.addView(raiz, lp) }
         panel = raiz
