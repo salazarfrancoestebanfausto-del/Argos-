@@ -1,4 +1,15 @@
-- name: llave
+name: apk
+on: [workflow_dispatch, push]
+jobs:
+  b:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v3
+        with: { gradle-version: '8.7' }
+      - name: llave
         run: |
           if [ -n "${{ secrets.KEYSTORE_B64 }}" ]; then
             echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > app/argos.jks
@@ -12,3 +23,9 @@
             echo ""
             echo "===LLAVE-FIN==="
           fi
+      - run: gradle assembleRelease --no-daemon
+        env: { KS_PASS: argos123 }
+      - uses: actions/upload-artifact@v4
+        with: { name: argos-apk, path: app/build/outputs/apk/release/*.apk }
+      - uses: actions/upload-artifact@v4
+        with: { name: argos-llave, path: argos.jks.b64, if-no-files-found: ignore }
