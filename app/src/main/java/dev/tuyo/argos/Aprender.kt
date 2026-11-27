@@ -1,0 +1,51 @@
+package dev.tuyo.argos
+
+import android.app.job.JobParameters
+import android.app.job.JobService
+import android.content.Context
+
+object Aprender {
+
+    fun destilar(c: Context) {
+        val db = Memoria.helper(c)?.writableDatabase ?: return
+        val desde = System.currentTimeMillis() - 30L * 86_400_000L
+        runCatching {
+            db.rawQuery(
+                "SELECT pkg, accion, COUNT(*) n FROM obs " +
+                "WHERE t > ? AND pkg IS NOT NULL GROUP BY pkg, accion " +
+                "HAVING n >= 3 ORDER BY n DESC LIMIT 15", arrayOf(desde)
+            ).use { cur ->
+                while (cur.moveToNext()) subir(db, cur.getString(1), cur.getString(0), cur.getInt(2))
+            }
+            db.execSQL("DELETE FROM obs WHERE t < ?", arrayOf(desde - 60L * 86_400_000L))
+        }
+    }
+
+    private fun subir(db: android.database.sqlite.SQLiteDatabase, k: String, v: String, n: Int) {
+        db.execSQL(
+            "INSERT INTO gusto(k,v,fuerza) VALUES(?,?,?) " +
+            "ON CONFLICT(k,v) DO UPDATE SET fuerza = fuerza + ?",
+            arrayOf(k, v, n, n)
+        )
+    }
+
+    fun perfil(c: Context): String = runCatching {
+        val db = Memoria.helper(c)?.readableDatabase ?: return ""
+        val sb = StringBuilder()
+        db.rawQuery(
+            "SELECT k,v FROM gusto WHERE fuerza >= 3 ORDER BY fuerza DESC LIMIT 10", null
+        ).use { cur ->
+            while (cur.moveToNext()) sb.append("· ").append(cur.getString(0))
+                .append(" → ").append(cur.getString(1)).append("\n")
+        }
+        sb.toString().take(500)
+    }.getOrDefault("")
+}
+
+class Destilar : JobService() {
+    override fun onStartJob(p: JobParameters?): Boolean {
+        Thread { Aprender.destilar(this); jobFinished(p, false) }.start()
+        return true
+    }
+    override fun onStopJob(p: JobParameters?): Boolean = true
+}
