@@ -8,8 +8,10 @@ import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
@@ -42,7 +44,16 @@ class Overlay : Service() {
     }
 
     override fun onStartCommand(i: Intent?, f: Int, s: Int): Int {
-        startForeground(1, notificacion())
+        val n = notificacion()
+        var ok = false
+        if (Build.VERSION.SDK_INT >= 29) {
+            ok = runCatching {
+                startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            }.isSuccess
+        }
+        if (!ok) runCatching { startForeground(1, n) }
+
         vivo = true
         if (boton == null) {
             wm = getSystemService(WindowManager::class.java)
@@ -192,7 +203,6 @@ class Overlay : Service() {
         titulo.text = "ARGOS  ⋮⋮"
         titulo.setTextColor(0xFF22D3EE.toInt())
         titulo.textSize = 11f
-        titulo.isClickable = true
         cabecera.addView(titulo, LinearLayout.LayoutParams(0, -2, 1f))
 
         val cerrar = TextView(this)
