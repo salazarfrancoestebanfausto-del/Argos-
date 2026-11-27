@@ -33,10 +33,21 @@ class Overlay : Service() {
     private val h = Handler(Looper.getMainLooper())
     private var escuchando = false
     private var hold = false
+    private var conv = false
 
     private val ear by lazy {
         Ear(this).apply {
-            alTexto = { txt -> escuchando = false; barra("«" + txt + "»"); orden(txt) }
+            alTexto = { txt ->
+                escuchando = false
+                barra("«" + txt + "»")
+                if (txt.contains("cuelga", true) || txt.contains("corta", true)) {
+                    conv = false
+                    barra("conversación cortada")
+                    Mouth.say("Cortado")
+                } else {
+                    orden(txt, true)
+                }
+            }
             alNivel = { v -> if (escuchando) barra(if (v < 0f) "no te oí" else "escuchando…") }
             alFallo = { escuchando = false; barra("voz no disponible") }
         }
@@ -54,6 +65,9 @@ class Overlay : Service() {
         if (!ok) runCatching { startForeground(1, n) }
 
         vivo = true
+        Mouth.activo = getSharedPreferences("cfg", 0).getBoolean("voz", true)
+        Mouth.init(this)
+
         if (boton == null) {
             wm = getSystemService(WindowManager::class.java)
             ponerBoton()
@@ -135,6 +149,7 @@ class Overlay : Service() {
     private fun hablar() {
         escuchando = true
         barra("habla")
+        Mouth.callar()
         ear.start()
     }
 
@@ -172,7 +187,7 @@ class Overlay : Service() {
     private fun abrirPanel() {
         panel?.let { runCatching { wm.removeView(it) }; panel = null; return }
         val d = resources.displayMetrics.density
-        val ancho = (290 * d).toInt()
+        val ancho = (300 * d).toInt()
 
         val raiz = LinearLayout(this)
         raiz.orientation = LinearLayout.VERTICAL
@@ -190,7 +205,7 @@ class Overlay : Service() {
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT)
         lp.gravity = Gravity.TOP or Gravity.START
-        lp.x = (16 * d).toInt()
+        lp.x = (10 * d).toInt()
         lp.y = (60 * d).toInt()
         lp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
 
@@ -218,7 +233,7 @@ class Overlay : Service() {
             if (t.isNotEmpty()) {
                 Rules.save(this, reglas.text.toString())
                 pedido.setText("")
-                Loop.lanzar(this, t, log)
+                Loop.lanzar(this, t, log) { if (conv) h.postDelayed({ if (conv) hablar() }, 1200) }
             }
         }
 
@@ -231,79 +246,4 @@ class Overlay : Service() {
         titulo.text = "ARGOS ⋮⋮"
         titulo.setTextColor(0xFF22D3EE.toInt())
         titulo.textSize = 11f
-        cabecera.addView(titulo, LinearLayout.LayoutParams(0, -2, 1f))
-
-        val ir = TextView(this)
-        ir.text = "  IR  "
-        ir.setTextColor(0xFF04222A.toInt())
-        ir.textSize = 11f
-        ir.setPadding((d * 8).toInt(), (d * 5).toInt(), (d * 8).toInt(), (d * 5).toInt())
-        val fondoIr = GradientDrawable()
-        fondoIr.cornerRadius = d * 8
-        fondoIr.setColor(0xFF22D3EE.toInt())
-        ir.background = fondoIr
-        ir.setOnClickListener { enviar() }
-        cabecera.addView(ir)
-
-        val parar = TextView(this)
-        parar.text = "  ■  "
-        parar.setTextColor(0xFFEF4444.toInt())
-        parar.textSize = 11f
-        parar.setPadding((d * 8).toInt(), (d * 5).toInt(), (d * 8).toInt(), (d * 5).toInt())
-        parar.setOnClickListener { Loop.corriendo = false; log.text = "detenido" }
-        cabecera.addView(parar)
-
-        val cerrar = TextView(this)
-        cerrar.text = "  ✕  "
-        cerrar.setTextColor(0xFF8B949E.toInt())
-        cerrar.textSize = 11f
-        cerrar.setOnClickListener { runCatching { wm.removeView(raiz) }; panel = null }
-        cabecera.addView(cerrar)
-
-        var dx = 0
-        var dy = 0
-        var px0 = 0f
-        var py0 = 0f
-        titulo.setOnTouchListener { _, e ->
-            if (e.actionMasked == MotionEvent.ACTION_DOWN) {
-                px0 = e.rawX
-                py0 = e.rawY
-                dx = lp.x
-                dy = lp.y
-            }
-            if (e.actionMasked == MotionEvent.ACTION_MOVE) {
-                lp.x = dx + (e.rawX - px0).toInt()
-                lp.y = dy + (e.rawY - py0).toInt()
-                runCatching { wm.updateViewLayout(raiz, lp) }
-            }
-            true
-        }
-
-        raiz.addView(cabecera)
-        raiz.addView(reglas)
-        raiz.addView(pedido)
-        raiz.addView(log)
-
-        runCatching { wm.addView(raiz, lp) }
-        panel = raiz
-    }
-
-    private fun orden(t: String) {
-        val p = panel as? LinearLayout
-        val log = p?.getChildAt(p.childCount - 1) as? TextView
-        Loop.lanzar(this, t, log)
-    }
-
-    override fun onTaskRemoved(root: Intent?) {
-        Refuge.respaldar(this)
-        runCatching { startForegroundService(Intent(this, Overlay::class.java)) }
-        super.onTaskRemoved(root)
-    }
-
-    override fun onDestroy() {
-        vivo = false
-        super.onDestroy()
-    }
-
-    override fun onBind(i: Intent?) = null
-}
+        cabecera.addView(titulo, LinearLayout.LayoutParams(
