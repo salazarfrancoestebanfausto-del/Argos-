@@ -56,4 +56,7 @@ object Refuge {
     fun restaurar(c: Context) {
         leer(c, "reglas.bin")?.let { Rules.save(c, String(it)) }
         leer(c, "memoria.bin")?.let { b ->
-            runCatching { c.getDatabasePath("a.db").writeBytes(b)
+            runCatching { c.getDatabasePath("a.db").writeBytes(b) }
+        }
+    }
+}
