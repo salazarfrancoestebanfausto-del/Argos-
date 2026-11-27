@@ -246,4 +246,106 @@ class Overlay : Service() {
         titulo.text = "ARGOS ⋮⋮"
         titulo.setTextColor(0xFF22D3EE.toInt())
         titulo.textSize = 11f
-        cabecera.addView(titulo, LinearLayout.LayoutParams(
+        cabecera.addView(titulo, LinearLayout.LayoutParams(0, -2, 1f))
+
+        val ir = TextView(this)
+        ir.text = " IR "
+        ir.setTextColor(0xFF04222A.toInt())
+        ir.textSize = 11f
+        ir.setPadding((d * 6).toInt(), (d * 5).toInt(), (d * 6).toInt(), (d * 5).toInt())
+        val fondoIr = GradientDrawable()
+        fondoIr.cornerRadius = d * 8
+        fondoIr.setColor(0xFF22D3EE.toInt())
+        ir.background = fondoIr
+        ir.setOnClickListener { enviar() }
+        cabecera.addView(ir)
+
+        val voz = TextView(this)
+        voz.text = if (Mouth.activo) " 🔊 " else " 🔇 "
+        voz.textSize = 12f
+        voz.setPadding((d * 5).toInt(), (d * 4).toInt(), (d * 5).toInt(), (d * 4).toInt())
+        voz.setOnClickListener {
+            Mouth.activo = !Mouth.activo
+            if (!Mouth.activo) Mouth.callar()
+            voz.text = if (Mouth.activo) " 🔊 " else " 🔇 "
+            getSharedPreferences("cfg", 0).edit().putBoolean("voz", Mouth.activo).apply()
+        }
+        cabecera.addView(voz)
+
+        val conversa = TextView(this)
+        conversa.text = " 🎙 "
+        conversa.textSize = 12f
+        conversa.setPadding((d * 5).toInt(), (d * 4).toInt(), (d * 5).toInt(), (d * 4).toInt())
+        conversa.setOnClickListener {
+            if (conv) { conv = false; barra("conversación cortada") }
+            else { conv = true; barra("conversación"); hablar() }
+        }
+        cabecera.addView(conversa)
+
+        val parar = TextView(this)
+        parar.text = " ■ "
+        parar.setTextColor(0xFFEF4444.toInt())
+        parar.textSize = 11f
+        parar.setPadding((d * 5).toInt(), (d * 5).toInt(), (d * 5).toInt(), (d * 5).toInt())
+        parar.setOnClickListener {
+            conv = false
+            Loop.corriendo = false
+            ear.cancelar()
+            log.text = "detenido"
+        }
+        cabecera.addView(parar)
+
+        val cerrar = TextView(this)
+        cerrar.text = " ✕ "
+        cerrar.setTextColor(0xFF8B949E.toInt())
+        cerrar.textSize = 11f
+        cerrar.setOnClickListener { runCatching { wm.removeView(raiz) }; panel = null }
+        cabecera.addView(cerrar)
+
+        var dx = 0
+        var dy = 0
+        var px0 = 0f
+        var py0 = 0f
+        titulo.setOnTouchListener { _, e ->
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+                px0 = e.rawX
+                py0 = e.rawY
+                dx = lp.x
+                dy = lp.y
+            }
+            if (e.actionMasked == MotionEvent.ACTION_MOVE) {
+                lp.x = dx + (e.rawX - px0).toInt()
+                lp.y = dy + (e.rawY - py0).toInt()
+                runCatching { wm.updateViewLayout(raiz, lp) }
+            }
+            true
+        }
+
+        raiz.addView(cabecera)
+        raiz.addView(reglas)
+        raiz.addView(pedido)
+        raiz.addView(log)
+
+        runCatching { wm.addView(raiz, lp) }
+        panel = raiz
+    }
+
+    private fun orden(t: String, seguir: Boolean) {
+        val p = panel as? LinearLayout
+        val log = p?.getChildAt(p.childCount - 1) as? TextView
+        Loop.lanzar(this, t, log) { if (seguir && conv) h.postDelayed({ if (conv) hablar() }, 1200) }
+    }
+
+    override fun onTaskRemoved(root: Intent?) {
+        Refuge.respaldar(this)
+        runCatching { startForegroundService(Intent(this, Overlay::class.java)) }
+        super.onTaskRemoved(root)
+    }
+
+    override fun onDestroy() {
+        vivo = false
+        super.onDestroy()
+    }
+
+    override fun onBind(i: Intent?) = null
+}
