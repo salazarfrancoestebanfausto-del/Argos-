@@ -20,7 +20,6 @@ object Aprender {
             }
             db.execSQL("DELETE FROM obs WHERE t < ?",
                 arrayOf((desde - 60L * 86_400_000L).toString()))
-            // olvido: lo que no se usa en 60 días se va
             val viejo = System.currentTimeMillis() - 60L * 86_400_000L
             db.execSQL("DELETE FROM gusto WHERE visto < ?", arrayOf(viejo.toString()))
             db.execSQL("DELETE FROM corr WHERE t < ?", arrayOf(viejo.toString()))
@@ -28,10 +27,11 @@ object Aprender {
     }
 
     private fun subir(db: android.database.sqlite.SQLiteDatabase, k: String, v: String, n: Int) {
+        val ahora = System.currentTimeMillis()
         db.execSQL(
             "INSERT INTO gusto(k,v,fuerza,visto) VALUES(?,?,?,?) " +
             "ON CONFLICT(k,v) DO UPDATE SET fuerza = fuerza + ?, visto = ?",
-            arrayOf(k, v, n, System.currentTimeMillis(), n, System.currentTimeMillis())
+            arrayOf(k, v, n, ahora, n, ahora)
         )
     }
 
@@ -69,4 +69,24 @@ object Aprender {
             db.rawQuery("SELECT k,v,fuerza FROM gusto ORDER BY fuerza DESC LIMIT 40", null)
                 .use { cur ->
                     while (cur.moveToNext())
-                        r.add(Triple(cur.getString(0), cur.getString
+                        r.add(Triple(cur.getString(0), cur.getString(1), cur.getInt(2)))
+                }
+        }
+        return r
+    }
+
+    fun borrar(c: Context, k: String, v: String) {
+        runCatching {
+            Memoria.helper(c)?.writableDatabase?.execSQL(
+                "DELETE FROM gusto WHERE k = ? AND v = ?", arrayOf(k, v))
+        }
+    }
+}
+
+class Destilar : JobService() {
+    override fun onStartJob(p: JobParameters?): Boolean {
+        Thread { Aprender.destilar(this); jobFinished(p, false) }.start()
+        return true
+    }
+    override fun onStopJob(p: JobParameters?): Boolean = true
+}
