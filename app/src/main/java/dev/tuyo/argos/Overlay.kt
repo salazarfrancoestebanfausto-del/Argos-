@@ -239,7 +239,27 @@ class Overlay : Service() {
             if (t.isNotEmpty()) {
                 Rules.save(this, reglas.text.toString())
                 pedido.setText("")
-                Loop.lanzar(this, t, log) { if (conv) h.postDelayed({ if (conv) hablar() }, 1200) }
+                if (t.startsWith("token:", true)) {
+                    getSharedPreferences("cfg", 0).edit()
+                        .putString("gh", t.substringAfter(":").trim()).apply()
+                    barra("token guardado")
+                } else if (t.startsWith("forja:", true)) {
+                    val resto = t.substringAfter(":").trim()
+                    val archivo = resto.substringBefore(" ")
+                    val p = resto.substringAfter(" ", "").trim()
+                    if (archivo.isBlank() || p.isBlank()) {
+                        barra("usa: forja: Animo.kt la curiosidad sube lento")
+                    } else {
+                        barra("forjando " + archivo)
+                        Thread {
+                            val r = Forja.proponer(this,
+                                "app/src/main/java/dev/tuyo/argos/" + archivo, p)
+                            h.post { barra(r) }
+                        }.start()
+                    }
+                } else {
+                    Loop.lanzar(this, t, log) { if (conv) h.postDelayed({ if (conv) hablar() }, 1200) }
+                }
             }
         }
         pedido.setOnEditorActionListener { _, _, _ -> enviar(); true }
