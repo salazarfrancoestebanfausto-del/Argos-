@@ -99,7 +99,10 @@ object Loop {
                         hecho.append(a.type).append(' ')
                     }
                     Memoria.ver(c, Hand.inst?.fg(), a.type)
+                    Animo.paso(c)
+                    Thread.sleep(Animo.espera(c))
                 }
+                Animo.saciado(c)
                 decir("fin")
             } catch (e: Exception) {
                 decir("error: " + e.javaClass.simpleName)
