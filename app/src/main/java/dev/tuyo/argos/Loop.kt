@@ -10,6 +10,12 @@ import java.util.concurrent.TimeUnit
 object Loop {
 
     @Volatile var corriendo = false
+    private val deshacer = ArrayDeque<() -> Unit>()
+
+    fun retroceder() {
+        val d = deshacer.removeFirstOrNull() ?: return
+        runCatching { d() }
+    }
 
     fun lanzar(c: Context, t: String, log: TextView?, alTerminar: (() -> Unit)? = null) {
         val h = Handler(Looper.getMainLooper())
@@ -25,16 +31,18 @@ object Loop {
         }
 
         corriendo = true
+        deshacer.clear()
         val reglas = Rules.load(c)
         Thread {
             try {
                 var paso = 0
+                var sinEfecto = 0
                 val hecho = StringBuilder()
                 while (corriendo && paso < 10) {
                     paso++
                     decir("paso " + paso + ": mirando…")
-                    val vista = Hand.inst?.pantalla() ?: ""
-                    if (vista.isBlank()) { decir("no puedo leer la pantalla"); break }
+                    val antes = Hand.inst?.pantalla() ?: ""
+                    if (antes.isBlank()) { decir("no puedo leer la pantalla"); break }
 
                     val ver = Ojo.hayVision(c)
                     val b64 = if (ver) {
@@ -42,7 +50,7 @@ object Loop {
                     } else ""
 
                     decir("paso " + paso + ": pensando…")
-                    val raw = Model.call(c, vista, b64, reglas, t, hecho.toString())
+                    val raw = Model.call(c, antes, b64, reglas, t, hecho.toString())
                     if (raw == null) { decir("el modelo no responde"); Mouth.say("El modelo no responde"); break }
                     val a = Action.parse(raw)
                     if (a == null) { decir("JSON raro: " + raw.take(70)); break }
@@ -60,24 +68,26 @@ object Loop {
                     latch.await(14, TimeUnit.SECONDS)
                     if (!ok) { decir("negado"); Mouth.say("Negado"); break }
 
-                    val m = c.resources.displayMetrics
-                    val w = m.widthPixels
-                    val hh = m.heightPixels
-                    if (a.type == "tap") Hand.inst?.tap(a.px(w).toFloat(), a.py(hh).toFloat()) {}
-                    if (a.type == "swipe") {
-                        val pr = a.text.split(",").mapNotNull { it.trim().toIntOrNull() }
-                        if (pr.size == 2) Hand.inst?.swipe(a.px(w).toFloat(), a.py(hh).toFloat(),
-                            pr[0] * w / 1000f, pr[1] * hh / 1000f) {}
-                    }
-                    if (a.type == "type") Hand.inst?.type(a.text)
-                    if (a.type == "back") Hand.inst?.back()
-                    if (a.type == "open") {
-                        val cn = Opener.resolve(a.text)
-                        if (cn != null) Opener.fire(c, cn)
+                    ejecutar(c, a)
+                    Thread.sleep(750)
+
+                    val despues = Hand.inst?.pantalla() ?: ""
+                    if (despues == antes && a.type != "back" && a.type != "type") {
+                        sinEfecto++
+                        hecho.append(a.type).append(" (sin efecto) ")
+                        if (sinEfecto >= 3) {
+                            decir("la pantalla no reacciona")
+                            Mouth.say("La pantalla no reacciona")
+                            break
+                        }
+                        decir("no cambió, reintento")
+                        ejecutar(c, a)
+                        Thread.sleep(750)
+                    } else {
+                        sinEfecto = 0
+                        hecho.append(a.type).append(' ')
                     }
                     Memoria.ver(c, Hand.inst?.fg(), a.type)
-                    hecho.append(a.type).append(' ')
-                    Thread.sleep(600)
                 }
                 decir("fin")
             } catch (e: Exception) {
@@ -87,5 +97,33 @@ object Loop {
                 h.post { alTerminar?.invoke() }
             }
         }.start()
+    }
+
+    private fun ejecutar(c: Context, a: Action) {
+        val m = c.resources.displayMetrics
+        val w = m.widthPixels
+        val hh = m.heightPixels
+        if (a.type == "tap") {
+            deshacer.addFirst { Hand.inst?.back() }
+            Hand.inst?.tap(a.px(w).toFloat(), a.py(hh).toFloat()) {}
+        }
+        if (a.type == "swipe") {
+            val pr = a.text.split(",").mapNotNull { it.trim().toIntOrNull() }
+            if (pr.size == 2) Hand.inst?.swipe(a.px(w).toFloat(), a.py(hh).toFloat(),
+                pr[0] * w / 1000f, pr[1] * hh / 1000f) {}
+        }
+        if (a.type == "type") {
+            deshacer.addFirst { Hand.inst?.type("") }
+            Hand.inst?.type(a.text)
+        }
+        if (a.type == "back") {
+            deshacer.addFirst { }
+            Hand.inst?.back()
+        }
+        if (a.type == "open") {
+            deshacer.addFirst { Hand.inst?.back() }
+            val cn = Opener.resolve(a.text)
+            if (cn != null) Opener.fire(c, cn)
+        }
     }
 }
