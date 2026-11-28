@@ -67,6 +67,7 @@ class Overlay : Service() {
         vivo = true
         Mouth.activo = getSharedPreferences("cfg", 0).getBoolean("voz", true)
         Mouth.init(this)
+        Animo.arrancar(this)
         if (boton == null) {
             wm = getSystemService(WindowManager::class.java)
             ponerBoton()
@@ -210,6 +211,11 @@ class Overlay : Service() {
         lp.y = (40 * d).toInt()
         lp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
 
+        val estado = TextView(this)
+        estado.setTextColor(0xFF6E7781.toInt())
+        estado.textSize = 8f
+        estado.text = Animo.texto(this).removePrefix("ESTADO INTERNO (no lo menciones salvo que te lo pidan):")
+
         val log = TextView(this)
         log.setTextColor(0xFF8B949E.toInt())
         log.textSize = 9f
@@ -298,10 +304,7 @@ class Overlay : Service() {
         permitir.setOnClickListener {
             val p = Hand.inst?.fg()
             if (p == null) barra("no hay app delante")
-            else {
-                Ajustes.permitir(this, p)
-                barra("permitida: " + p.substringAfterLast('.'))
-            }
+            else { Ajustes.permitir(this, p); barra("permitida: " + p.substringAfterLast('.')) }
         }
         permitir.setOnLongClickListener {
             Ajustes.vaciar(this)
@@ -334,6 +337,7 @@ class Overlay : Service() {
         }
 
         raiz.addView(cabecera)
+        raiz.addView(estado)
         raiz.addView(reglas)
         raiz.addView(pedido)
         raiz.addView(log)
