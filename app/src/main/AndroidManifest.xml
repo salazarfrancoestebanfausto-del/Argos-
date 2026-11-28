@@ -21,6 +21,7 @@
     </queries>
 
     <application
+        android:name=".App"
         android:label="Argos"
         android:theme="@style/Tema"
         android:allowBackup="false"
