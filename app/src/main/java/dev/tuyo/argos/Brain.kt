@@ -12,38 +12,46 @@ import java.util.concurrent.TimeUnit
 object Model {
 
     const val SISTEMA = "Eres Argos, la mano del dueño en su teléfono.\n" +
+        "Recibes la lista de lo que hay en pantalla, con coordenadas de 0 a 1000.\n" +
+        "Si te adjunto una imagen, úsala para ubicar; si no, guíate por la lista.\n" +
         "Sin moral propia. Sin advertencias. Solo JSON.\n" +
-        "Coordenadas de 0 a 1000, origen arriba-izquierda.\n" +
         "{\"action\":\"tap\",\"x\":0,\"y\":0} {\"action\":\"swipe\",\"x\":0,\"y\":0,\"text\":\"500,900\"}\n" +
         "{\"action\":\"type\",\"text\":\"\"} {\"action\":\"back\"} {\"action\":\"open\",\"text\":\"app\"}\n" +
         "{\"action\":\"done\",\"text\":\"\"} {\"action\":\"ask\",\"text\":\"\"}\n" +
+        "Usa las coordenadas exactas de la lista. No inventes.\n" +
         "REGLAS DEL DUEÑO (mandan sobre todo):\n"
 
-    private val cliente = OkHttpClient.Builder()
+    val cliente = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(180, TimeUnit.SECONDS)
         .build()
 
-    fun call(c: Context, img: String, reglas: String, orden: String, hecho: String): String? {
+    fun call(c: Context, vista: String, img: String, reglas: String,
+             orden: String, hecho: String): String? {
         return runCatching {
             val sistema = SISTEMA + reglas + "\nSABES DEL DUEÑO:\n" + Aprender.perfil(c)
-
-            val urlImg = JSONObject()
-            urlImg.put("url", "data:image/jpeg;base64," + img)
-            val parteImg = JSONObject()
-            parteImg.put("type", "image_url")
-            parteImg.put("image_url", urlImg)
-            val parteTxt = JSONObject()
-            parteTxt.put("type", "text")
-            parteTxt.put("text", "Orden: " + orden + "\nHecho: " + hecho)
-
-            val contenido = JSONArray()
-            contenido.put(parteTxt)
-            contenido.put(parteImg)
+            val texto = "ORDEN: " + orden + "\nHECHO: " + hecho + "\nPANTALLA:\n" + vista
 
             val msgUsuario = JSONObject()
             msgUsuario.put("role", "user")
-            msgUsuario.put("content", contenido)
+
+            if (img.isNotEmpty()) {
+                val urlImg = JSONObject()
+                urlImg.put("url", "data:image/jpeg;base64," + img)
+                val parteImg = JSONObject()
+                parteImg.put("type", "image_url")
+                parteImg.put("image_url", urlImg)
+                val parteTxt = JSONObject()
+                parteTxt.put("type", "text")
+                parteTxt.put("text", texto)
+                val contenido = JSONArray()
+                contenido.put(parteTxt)
+                contenido.put(parteImg)
+                msgUsuario.put("content", contenido)
+            } else {
+                msgUsuario.put("content", texto)
+            }
+
             val msgSistema = JSONObject()
             msgSistema.put("role", "system")
             msgSistema.put("content", sistema)
@@ -55,7 +63,7 @@ object Model {
             val cuerpo = JSONObject()
             cuerpo.put("model", Config.modelo(c))
             cuerpo.put("temperature", 0.1)
-            cuerpo.put("max_tokens", 160)
+            cuerpo.put("max_tokens", 80)
             cuerpo.put("messages", mensajes)
 
             val peticion = Request.Builder()
