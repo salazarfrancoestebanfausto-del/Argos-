@@ -29,7 +29,8 @@ object Model {
     fun call(c: Context, vista: String, img: String, reglas: String,
              orden: String, hecho: String): String? {
         return runCatching {
-            val sistema = SISTEMA + reglas + "\nSABES DEL DUEÑO:\n" + Aprender.perfil(c)
+            val sistema = SISTEMA + reglas + "\n" + Animo.texto(c) +
+                "\nSABES DEL DUEÑO:\n" + Aprender.perfil(c)
             val texto = "ORDEN: " + orden + "\nHECHO: " + hecho + "\nPANTALLA:\n" + vista
 
             val msgUsuario = JSONObject()
