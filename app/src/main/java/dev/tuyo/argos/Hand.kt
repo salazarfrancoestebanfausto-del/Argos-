@@ -5,7 +5,6 @@ import android.accessibilityservice.GestureDescription
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Path
 import android.graphics.drawable.GradientDrawable
@@ -18,7 +17,6 @@ import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -63,6 +61,29 @@ class Hand : AccessibilityService() {
 
     fun back() = performGlobalAction(GLOBAL_ACTION_BACK)
 
+    fun pantalla(): String {
+        val raiz = rootInActiveWindow ?: return ""
+        val m = resources.displayMetrics
+        val sb = StringBuilder()
+        var n = 0
+        fun recorrer(nodo: AccessibilityNodeInfo?, prof: Int) {
+            if (nodo == null || n >= 40 || prof > 14) return
+            val r = android.graphics.Rect()
+            nodo.getBoundsInScreen(r)
+            val txt = (nodo.text ?: nodo.contentDescription)?.toString()?.trim()
+            val acc = nodo.isClickable || nodo.isEditable
+            if (!txt.isNullOrEmpty() || acc) {
+                sb.append(n++).append(if (acc) " [accion] " else " [texto] ")
+                    .append("\"").append(txt ?: "").append("\" (")
+                    .append(r.centerX() * 1000 / m.widthPixels).append(",")
+                    .append(r.centerY() * 1000 / m.heightPixels).append(")\n")
+            }
+            for (i in 0 until nodo.childCount) recorrer(nodo.getChild(i), prof + 1)
+        }
+        recorrer(raiz, 0)
+        return sb.toString().take(1800)
+    }
+
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
         when (e?.eventType) {
             AccessibilityEvent.TYPE_VIEW_CLICKED,
@@ -97,42 +118,52 @@ object Consentimiento {
         val h = Handler(Looper.getMainLooper())
         val d = c.resources.displayMetrics.density
 
-        val raiz = LinearLayout(c).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding((d * 10).toInt(), (d * 10).toInt(), (d * 10).toInt(), (d * 10).toInt())
-            background = GradientDrawable().apply {
-                cornerRadius = d * 14
-                setColor(0xFF0E1216.toInt())
-                setStroke((d * 1).toInt(), 0xFF22303A.toInt())
-            }
-        }
+        val raiz = LinearLayout(c)
+        raiz.orientation = LinearLayout.VERTICAL
+        raiz.setPadding((d * 10).toInt(), (d * 10).toInt(), (d * 10).toInt(), (d * 10).toInt())
+        val fondo = GradientDrawable()
+        fondo.cornerRadius = d * 14
+        fondo.setColor(0xFF0E1216.toInt())
+        fondo.setStroke((d * 1).toInt(), 0xFF22303A.toInt())
+        raiz.background = fondo
 
-        val que = TextView(c).apply {
-            text = a.describe()
-            setTextColor(0xFFE6EDF3.toInt())
-            textSize = 10f
-        }
-        val porque = TextView(c).apply {
-            text = if (a.pkg.isNotBlank()) a.pkg else "orden del dueño"
-            setTextColor(0xFF6E7781.toInt())
-            textSize = 8f
-        }
-        val cuenta = TextView(c).apply {
-            setTextColor(0xFF22D3EE.toInt())
-            textSize = 9f
-        }
+        val que = TextView(c)
+        que.text = a.describe()
+        que.setTextColor(0xFFE6EDF3.toInt())
+        que.textSize = 10f
 
-        val fila = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL }
-        val no = Button(c).apply {
-            text = "No"; textSize = 10f
-            setOnClickListener { cerrar(wm); r(false) }
-        }
-        val si = Button(c).apply {
-            text = "Sí"; textSize = 10f
-            setOnClickListener { cerrar(wm); r(true) }
-        }
-        fila.addView(no, LinearLayout.LayoutParams(0, (d * 34).toInt(), 1f))
-        fila.addView(si, LinearLayout.LayoutParams(0, (d * 34).toInt(), 1.4f))
+        val porque = TextView(c)
+        porque.text = if (a.pkg.isNotBlank()) a.pkg else "orden del dueño"
+        porque.setTextColor(0xFF6E7781.toInt())
+        porque.textSize = 8f
+
+        val cuenta = TextView(c)
+        cuenta.setTextColor(0xFF22D3EE.toInt())
+        cuenta.textSize = 9f
+
+        val fila = LinearLayout(c)
+        fila.orientation = LinearLayout.HORIZONTAL
+
+        val no = TextView(c)
+        no.text = "  No  "
+        no.setTextColor(0xFF8B949E.toInt())
+        no.textSize = 11f
+        no.setPadding((d * 6).toInt(), (d * 8).toInt(), (d * 6).toInt(), (d * 8).toInt())
+        no.setOnClickListener { cerrar(wm); r(false) }
+
+        val si = TextView(c)
+        si.text = "  Sí  "
+        si.setTextColor(0xFF04222A.toInt())
+        si.textSize = 11f
+        si.setPadding((d * 6).toInt(), (d * 8).toInt(), (d * 6).toInt(), (d * 8).toInt())
+        val fondoSi = GradientDrawable()
+        fondoSi.cornerRadius = d * 8
+        fondoSi.setColor(0xFF22D3EE.toInt())
+        si.background = fondoSi
+        si.setOnClickListener { cerrar(wm); r(true) }
+
+        fila.addView(no, LinearLayout.LayoutParams(0, -2, 1f))
+        fila.addView(si, LinearLayout.LayoutParams(0, -2, 1.4f))
 
         raiz.addView(que)
         raiz.addView(porque)
@@ -140,27 +171,32 @@ object Consentimiento {
         raiz.addView(fila)
 
         porque.setOnLongClickListener {
-            cerrar(wm); Memoria.olvidar(c, a.type + "|" + a.pkg); r(true); true
+            cerrar(wm)
+            Memoria.olvidar(c, a.type + "|" + a.pkg)
+            r(true)
+            true
         }
 
         val lp = WindowManager.LayoutParams(
-            (d * 210).toInt(), WindowManager.LayoutParams.WRAP_CONTENT,
+            (d * 215).toInt(), WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
-            PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.BOTTOM or Gravity.START; x = (d * 12).toInt(); y = (d * 12).toInt() }
+            PixelFormat.TRANSLUCENT)
+        lp.gravity = Gravity.BOTTOM or Gravity.START
+        lp.x = (d * 12).toInt()
+        lp.y = (d * 12).toInt()
 
         runCatching { wm.addView(raiz, lp) }.onFailure { r(true); return }
         barra = raiz
 
         var resto = seg
-        cuenta.text = "se aprueba en ${resto}s"
+        cuenta.text = "se aprueba en " + resto + "s"
         val tic = object : Runnable {
             override fun run() {
                 resto--
                 if (resto <= 0) { cerrar(wm); r(true); return }
-                cuenta.text = "se aprueba en ${resto}s"
+                cuenta.text = "se aprueba en " + resto + "s"
                 h.postDelayed(this, 1000)
             }
         }
