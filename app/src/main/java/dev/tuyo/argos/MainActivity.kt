@@ -59,6 +59,17 @@ class MainActivity : AppCompatActivity() {
         })
         l.addView(boton("3 · Empezar") { seguir() })
 
+        val fallo = java.io.File(filesDir, "crash.txt")
+        if (fallo.exists()) {
+            val tv = TextView(this)
+            tv.text = "ÚLTIMO FALLO:\n" + fallo.readText().take(1200)
+            tv.setTextColor(0xFFFF8888.toInt())
+            tv.textSize = 9f
+            tv.setTextIsSelectable(true)
+            tv.setPadding(0, 30, 0, 0)
+            l.addView(tv)
+        }
+
         setContentView(l)
     }
 
