@@ -14,21 +14,27 @@ object Mouth {
     fun init(c: Context) {
         if (tts != null) return
         tts = TextToSpeech(c.applicationContext) { st ->
-            if (st == TextToSpeech.SUCCESS) {
-                listo = true
-                val t = tts ?: return@TextToSpeech
-                t.language = Locale("es", "ES")
-                runCatching {
-                    val v = t.voices
-                        ?.filter { it.locale.language == "es" }
-                        ?.firstOrNull {
-                            it.name.contains("female", true) ||
-                                it.name.endsWith("-A") ||
-                                it.name.contains("f00")
-                        }
-                    if (v != null) t.voice = v
-                }
+            if (st != TextToSpeech.SUCCESS) return@TextToSpeech
+            val t = tts ?: return@TextToSpeech
+            val es = Locale("es", "ES")
+            val r = t.setLanguage(es)
+            if (r == TextToSpeech.LANG_MISSING_DATA ||
+                r == TextToSpeech.LANG_NOT_SUPPORTED) {
+                t.setLanguage(Locale.getDefault())
             }
+            runCatching {
+                val v = t.voices
+                    ?.filter { it.locale.language == "es" }
+                    ?.firstOrNull {
+                        it.name.contains("female", true) ||
+                            it.name.endsWith("-A") ||
+                            it.name.contains("f00")
+                    }
+                if (v != null) t.voice = v
+                t.setPitch(1.05f)
+                t.setSpeechRate(1f)
+            }
+            listo = true
         }
         tts?.setAudioAttributes(
             AudioAttributes.Builder()
