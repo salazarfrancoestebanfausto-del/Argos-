@@ -10,13 +10,17 @@ object Memoria {
 
     fun helper(c: Context): SQLiteOpenHelper? {
         if (h != null) return h
-        h = object : SQLiteOpenHelper(c, "a.db", null, 1) {
+        h = object : SQLiteOpenHelper(c, "a.db", null, 2) {
             override fun onCreate(d: SQLiteDatabase) {
                 d.execSQL("CREATE TABLE obs(t INTEGER, pkg TEXT, accion TEXT)")
                 d.execSQL("CREATE TABLE permiso(k TEXT PRIMARY KEY, n INTEGER DEFAULT 0, t INTEGER)")
-                d.execSQL("CREATE TABLE gusto(k TEXT, v TEXT, fuerza INTEGER DEFAULT 0, PRIMARY KEY(k,v))")
+                d.execSQL("CREATE TABLE gusto(k TEXT, v TEXT, fuerza INTEGER DEFAULT 0, " +
+                    "visto INTEGER DEFAULT 0, PRIMARY KEY(k,v))")
+                d.execSQL("CREATE TABLE corr(t INTEGER, accion TEXT, pkg TEXT)")
             }
-            override fun onUpgrade(d: SQLiteDatabase, a: Int, b: Int) {}
+            override fun onUpgrade(d: SQLiteDatabase, a: Int, b: Int) {
+                runCatching { d.execSQL("CREATE TABLE corr(t INTEGER, accion TEXT, pkg TEXT)") }
+            }
         }
         return h
     }
@@ -26,6 +30,14 @@ object Memoria {
             helper(c)?.writableDatabase?.execSQL(
                 "INSERT INTO obs(t,pkg,accion) VALUES(?,?,?)",
                 arrayOf(System.currentTimeMillis(), pkg, accion))
+        }
+    }
+
+    fun corregir(c: Context, pkg: String?, accion: String) {
+        runCatching {
+            helper(c)?.writableDatabase?.execSQL(
+                "INSERT INTO corr(t,accion,pkg) VALUES(?,?,?)",
+                arrayOf(System.currentTimeMillis(), accion, pkg))
         }
     }
 
