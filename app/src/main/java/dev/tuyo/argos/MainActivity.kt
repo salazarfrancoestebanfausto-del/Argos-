@@ -71,6 +71,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         setContentView(l)
+
+        if (intent?.getBooleanExtra("captura", false) == true) {
+            l.postDelayed({ seguir() }, 400)
+        }
     }
 
     override fun onResume() {
