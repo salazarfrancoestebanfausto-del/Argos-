@@ -42,6 +42,26 @@ object Aprender {
         }
         sb.toString().take(500)
     }.getOrDefault("")
+
+    fun lista(c: Context): List<Triple<String, String, Int>> {
+        val r = ArrayList<Triple<String, String, Int>>()
+        runCatching {
+            val db = Memoria.helper(c)?.readableDatabase ?: return r
+            db.rawQuery("SELECT k,v,fuerza FROM gusto ORDER BY fuerza DESC LIMIT 40", null)
+                .use { cur ->
+                    while (cur.moveToNext())
+                        r.add(Triple(cur.getString(0), cur.getString(1), cur.getInt(2)))
+                }
+        }
+        return r
+    }
+
+    fun borrar(c: Context, k: String, v: String) {
+        runCatching {
+            Memoria.helper(c)?.writableDatabase?.execSQL(
+                "DELETE FROM gusto WHERE k = ? AND v = ?", arrayOf(k, v))
+        }
+    }
 }
 
 class Destilar : JobService() {
