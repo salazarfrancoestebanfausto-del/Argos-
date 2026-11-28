@@ -35,6 +35,13 @@
         </activity>
 
         <activity android:name=".Salud" android:exported="false"/>
+        <activity android:name=".ForjaUI" android:exported="true"
+            android:label="Forja">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
 
         <service android:name=".Overlay" android:exported="false"
             android:foregroundServiceType="mediaProjection|microphone"/>
