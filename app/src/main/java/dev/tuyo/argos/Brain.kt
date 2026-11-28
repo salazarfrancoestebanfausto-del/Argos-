@@ -30,6 +30,7 @@ object Model {
              orden: String, hecho: String): String? {
         return runCatching {
             val sistema = SISTEMA + reglas + "\n" + Animo.texto(c) +
+                "\nSUELES CORREGIR (evítalo):\n" + Aprender.malezas(c) +
                 "\nSABES DEL DUEÑO:\n" + Aprender.perfil(c)
             val texto = "ORDEN: " + orden + "\nHECHO: " + hecho + "\nPANTALLA:\n" + vista
 
