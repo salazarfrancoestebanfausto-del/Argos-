@@ -10,11 +10,15 @@ import java.util.concurrent.TimeUnit
 object Loop {
 
     @Volatile var corriendo = false
+    var ultimaAccion = ""
+    var ultimoPkg: String? = null
     private val deshacer = ArrayDeque<() -> Unit>()
 
     fun retroceder() {
         val d = deshacer.removeFirstOrNull() ?: return
         runCatching { d() }
+        val c = Hand.inst ?: return
+        Memoria.corregir(c, ultimoPkg, ultimaAccion)
     }
 
     fun lanzar(c: Context, t: String, log: TextView?, alTerminar: (() -> Unit)? = null) {
@@ -77,7 +81,12 @@ object Loop {
                     val latch = CountDownLatch(1)
                     h.post { Consentimiento.pedir(c, a) { r -> ok = r; latch.countDown() } }
                     latch.await(14, TimeUnit.SECONDS)
-                    if (!ok) { decir("negado"); Mouth.say("Negado"); break }
+                    if (!ok) {
+                        decir("negado")
+                        Mouth.say("Negado")
+                        Memoria.corregir(c, Hand.inst?.fg(), a.type)
+                        break
+                    }
 
                     ejecutar(c, a)
                     Thread.sleep(750)
@@ -117,6 +126,8 @@ object Loop {
         val m = c.resources.displayMetrics
         val w = m.widthPixels
         val hh = m.heightPixels
+        ultimaAccion = a.type
+        ultimoPkg = Hand.inst?.fg()
         if (a.type == "tap") {
             deshacer.addFirst { Hand.inst?.back() }
             Hand.inst?.tap(a.px(w).toFloat(), a.py(hh).toFloat()) {}
