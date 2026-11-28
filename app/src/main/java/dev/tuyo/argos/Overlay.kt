@@ -178,35 +178,39 @@ class Overlay : Service() {
         val d = resources.displayMetrics.density
         val raiz = LinearLayout(this)
         raiz.orientation = LinearLayout.VERTICAL
-        raiz.setPadding((d * 12).toInt(), (d * 8).toInt(), (d * 12).toInt(), (d * 12).toInt())
+        raiz.setPadding((d * 10).toInt(), (d * 6).toInt(), (d * 10).toInt(), (d * 8).toInt())
         val fondo = GradientDrawable()
         fondo.setColor(0xFF0E1216.toInt())
-        fondo.cornerRadius = d * 16
+        fondo.cornerRadius = d * 14
         fondo.setStroke((d * 1).toInt(), 0xFF22303A.toInt())
         raiz.background = fondo
         val lp = WindowManager.LayoutParams(
-            (300 * d).toInt(), WindowManager.LayoutParams.WRAP_CONTENT,
+            (310 * d).toInt(), WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT)
         lp.gravity = Gravity.TOP or Gravity.START
-        lp.x = (10 * d).toInt()
-        lp.y = (60 * d).toInt()
-        lp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        lp.x = (8 * d).toInt()
+        lp.y = (40 * d).toInt()
+        lp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
 
         val log = TextView(this)
         log.setTextColor(0xFF8B949E.toInt())
         log.textSize = 9f
-        log.maxLines = 3
+        log.maxLines = 2
+
         val reglas = EditText(this)
         reglas.setText(Rules.load(this))
         reglas.textSize = 10f
         reglas.setTextColor(0xFFAEB6BF.toInt())
         reglas.setBackgroundColor(0xFF0B0F13.toInt())
         reglas.minLines = 3
+        reglas.visibility = View.GONE
+
         val pedido = EditText(this)
         pedido.hint = "pídele algo"
-        pedido.textSize = 11f
+        pedido.textSize = 12f
         pedido.setTextColor(0xFFE6EDF3.toInt())
         pedido.setBackgroundColor(0xFF0B0F13.toInt())
         pedido.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND
@@ -223,6 +227,7 @@ class Overlay : Service() {
 
         val cabecera = LinearLayout(this)
         cabecera.orientation = LinearLayout.HORIZONTAL
+
         val titulo = TextView(this)
         titulo.text = "ARGOS ⋮⋮"
         titulo.setTextColor(0xFF22D3EE.toInt())
@@ -232,8 +237,8 @@ class Overlay : Service() {
         val ir = TextView(this)
         ir.text = " IR "
         ir.setTextColor(0xFF04222A.toInt())
-        ir.textSize = 11f
-        ir.setPadding((d * 6).toInt(), (d * 5).toInt(), (d * 6).toInt(), (d * 5).toInt())
+        ir.textSize = 12f
+        ir.setPadding((d * 8).toInt(), (d * 6).toInt(), (d * 8).toInt(), (d * 6).toInt())
         val fondoIr = GradientDrawable()
         fondoIr.cornerRadius = d * 8
         fondoIr.setColor(0xFF22D3EE.toInt())
@@ -243,7 +248,7 @@ class Overlay : Service() {
 
         val voz = TextView(this)
         voz.text = if (Mouth.activo) " 🔊 " else " 🔇 "
-        voz.textSize = 12f
+        voz.textSize = 13f
         voz.setPadding((d * 5).toInt(), (d * 4).toInt(), (d * 5).toInt(), (d * 4).toInt())
         voz.setOnClickListener {
             Mouth.activo = !Mouth.activo
@@ -255,7 +260,7 @@ class Overlay : Service() {
 
         val conversa = TextView(this)
         conversa.text = " 🎙 "
-        conversa.textSize = 12f
+        conversa.textSize = 13f
         conversa.setPadding((d * 5).toInt(), (d * 4).toInt(), (d * 5).toInt(), (d * 4).toInt())
         conversa.setOnClickListener {
             if (conv) { conv = false; barra("conversación cortada") }
@@ -263,23 +268,20 @@ class Overlay : Service() {
         }
         cabecera.addView(conversa)
 
-        val parar = TextView(this)
-        parar.text = " ■ "
-        parar.setTextColor(0xFFEF4444.toInt())
-        parar.textSize = 11f
-        parar.setPadding((d * 5).toInt(), (d * 5).toInt(), (d * 5).toInt(), (d * 5).toInt())
-        parar.setOnClickListener {
-            conv = false
-            Loop.corriendo = false
-            ear.cancelar()
-            log.text = "detenido"
+        val ajustes = TextView(this)
+        ajustes.text = " ⚙ "
+        ajustes.setTextColor(0xFF8B949E.toInt())
+        ajustes.textSize = 13f
+        ajustes.setPadding((d * 5).toInt(), (d * 4).toInt(), (d * 5).toInt(), (d * 4).toInt())
+        ajustes.setOnClickListener {
+            reglas.visibility = if (reglas.visibility == View.GONE) View.VISIBLE else View.GONE
         }
-        cabecera.addView(parar)
+        cabecera.addView(ajustes)
 
         val cerrar = TextView(this)
         cerrar.text = " ✕ "
         cerrar.setTextColor(0xFF8B949E.toInt())
-        cerrar.textSize = 11f
+        cerrar.textSize = 12f
         cerrar.setOnClickListener { panel = null; runCatching { wm.removeView(raiz) } }
         cabecera.addView(cerrar)
 
