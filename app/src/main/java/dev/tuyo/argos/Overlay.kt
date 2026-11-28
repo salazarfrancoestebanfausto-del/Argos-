@@ -201,12 +201,12 @@ class Overlay : Service() {
         fondo.setStroke((d * 1).toInt(), 0xFF22303A.toInt())
         raiz.background = fondo
         val lp = WindowManager.LayoutParams(
-            (310 * d).toInt(), WindowManager.LayoutParams.WRAP_CONTENT,
+            (320 * d).toInt(), WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT)
         lp.gravity = Gravity.TOP or Gravity.START
-        lp.x = (8 * d).toInt()
+        lp.x = (6 * d).toInt()
         lp.y = (40 * d).toInt()
         lp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
 
@@ -261,7 +261,7 @@ class Overlay : Service() {
         val voz = TextView(this)
         voz.text = if (Mouth.activo) " 🔊 " else " 🔇 "
         voz.textSize = 13f
-        voz.setPadding((d * 5).toInt(), (d * 4).toInt(), (d * 5).toInt(), (d * 4).toInt())
+        voz.setPadding((d * 4).toInt(), (d * 4).toInt(), (d * 4).toInt(), (d * 4).toInt())
         voz.setOnClickListener {
             Mouth.activo = !Mouth.activo
             if (!Mouth.activo) Mouth.callar()
@@ -273,7 +273,7 @@ class Overlay : Service() {
         val conversa = TextView(this)
         conversa.text = " 🎙 "
         conversa.textSize = 13f
-        conversa.setPadding((d * 5).toInt(), (d * 4).toInt(), (d * 5).toInt(), (d * 4).toInt())
+        conversa.setPadding((d * 4).toInt(), (d * 4).toInt(), (d * 4).toInt(), (d * 4).toInt())
         conversa.setOnClickListener {
             if (conv) { conv = false; barra("conversación cortada") }
             else { conv = true; barra("conversación"); hablar() }
@@ -284,11 +284,31 @@ class Overlay : Service() {
         ajustes.text = " ⚙ "
         ajustes.setTextColor(0xFF8B949E.toInt())
         ajustes.textSize = 13f
-        ajustes.setPadding((d * 5).toInt(), (d * 4).toInt(), (d * 5).toInt(), (d * 4).toInt())
+        ajustes.setPadding((d * 4).toInt(), (d * 4).toInt(), (d * 4).toInt(), (d * 4).toInt())
         ajustes.setOnClickListener {
             reglas.visibility = if (reglas.visibility == View.GONE) View.VISIBLE else View.GONE
         }
         cabecera.addView(ajustes)
+
+        val permitir = TextView(this)
+        permitir.text = " ➕ "
+        permitir.setTextColor(0xFF22C55E.toInt())
+        permitir.textSize = 13f
+        permitir.setPadding((d * 4).toInt(), (d * 4).toInt(), (d * 4).toInt(), (d * 4).toInt())
+        permitir.setOnClickListener {
+            val p = Hand.inst?.fg()
+            if (p == null) barra("no hay app delante")
+            else {
+                Ajustes.permitir(this, p)
+                barra("permitida: " + p.substringAfterLast('.'))
+            }
+        }
+        permitir.setOnLongClickListener {
+            Ajustes.vaciar(this)
+            barra("lista vacía: todas pasan")
+            true
+        }
+        cabecera.addView(permitir)
 
         val cerrar = TextView(this)
         cerrar.text = " ✕ "
