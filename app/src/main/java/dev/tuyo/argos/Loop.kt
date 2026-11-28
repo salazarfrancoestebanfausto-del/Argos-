@@ -40,6 +40,17 @@ object Loop {
                 val hecho = StringBuilder()
                 while (corriendo && paso < 10) {
                     paso++
+
+                    if (!Ajustes.dejaPasar(c, Hand.inst?.fg())) {
+                        decir("app no permitida: " + (Hand.inst?.fg() ?: "?"))
+                        Mouth.say("App no permitida")
+                        break
+                    }
+                    if (Ajustes.caliente(c)) {
+                        decir("caliente, espero")
+                        Thread.sleep(3000)
+                    }
+
                     decir("paso " + paso + ": mirando…")
                     val antes = Hand.inst?.pantalla() ?: ""
                     if (antes.isBlank()) { decir("no puedo leer la pantalla"); break }
