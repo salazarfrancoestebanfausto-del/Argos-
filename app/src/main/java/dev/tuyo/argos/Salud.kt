@@ -17,6 +17,7 @@ class Salud : AppCompatActivity() {
 
     private val filas = ArrayList<TextView>()
     private lateinit var empezar: Button
+    private lateinit var aprendido: LinearLayout
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -72,6 +73,17 @@ class Salud : AppCompatActivity() {
         }
         l.addView(probar)
 
+        val tituloAprende = TextView(this)
+        tituloAprende.text = "Lo que ha aprendido"
+        tituloAprende.setTextColor(0xFF22D3EE.toInt())
+        tituloAprende.textSize = 13f
+        tituloAprende.setPadding(0, 30, 0, 4)
+        l.addView(tituloAprende)
+
+        aprendido = LinearLayout(this)
+        aprendido.orientation = LinearLayout.VERTICAL
+        l.addView(aprendido)
+
         empezar = Button(this)
         empezar.text = "Empezar"
         empezar.isAllCaps = false
@@ -80,7 +92,7 @@ class Salud : AppCompatActivity() {
             startActivity(Intent(this, MainActivity::class.java))
         }
         val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 150)
-        lp.topMargin = 30
+        lp.topMargin = 24
         l.addView(empezar, lp)
 
         setContentView(l)
@@ -94,6 +106,40 @@ class Salud : AppCompatActivity() {
         tv.setOnClickListener { arreglar() }
         filas.add(tv)
         l.addView(tv)
+    }
+
+    private fun pintarAprendido() {
+        aprendido.removeAllViews()
+        val lista = Aprender.lista(this)
+        if (lista.isEmpty()) {
+            val v = TextView(this)
+            v.text = "nada aún"
+            v.setTextColor(0xFF6E7781.toInt())
+            v.textSize = 10f
+            aprendido.addView(v)
+            return
+        }
+        for ((k, v, f) in lista) {
+            val fila = LinearLayout(this)
+            fila.orientation = LinearLayout.HORIZONTAL
+            val tv = TextView(this)
+            tv.text = k + " → " + v + "  (" + f + ")"
+            tv.setTextColor(0xFFAEB6BF.toInt())
+            tv.textSize = 10f
+            tv.setPadding(0, 6, 0, 6)
+            tv.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+            val x = TextView(this)
+            x.text = " ✕ "
+            x.setTextColor(0xFFEF4444.toInt())
+            x.textSize = 11f
+            x.setOnClickListener {
+                Aprender.borrar(this, k, v)
+                pintarAprendido()
+            }
+            fila.addView(tv)
+            fila.addView(x)
+            aprendido.addView(fila)
+        }
     }
 
     override fun onResume() {
@@ -118,6 +164,7 @@ class Salud : AppCompatActivity() {
         }
         empezar.isEnabled = listo
         empezar.alpha = if (listo) 1f else 0.4f
+        pintarAprendido()
     }
 
     override fun onActivityResult(req: Int, res: Int, data: Intent?) {
