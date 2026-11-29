@@ -37,6 +37,7 @@ object Loop {
 
         corriendo = true
         deshacer.clear()
+        abiertas.clear()
         val reglas = Rules.load(c)
         Thread {
             try {
@@ -46,8 +47,10 @@ object Loop {
                 while (corriendo && paso < 10) {
                     paso++
 
-                    if (!Ajustes.dejaPasar(c, Hand.inst?.fg())) {
-                        decir("app no permitida: " + (Hand.inst?.fg() ?: "?"))
+                    val fg = Hand.inst?.fg()
+                    if (fg != null && fg != "dev.tuyo.argos" && fg !in abiertas &&
+                        !Ajustes.dejaPasar(c, fg)) {
+                        decir("app no permitida: " + fg)
                         Mouth.say("App no permitida")
                         break
                     }
@@ -82,12 +85,7 @@ object Loop {
                     val latch = CountDownLatch(1)
                     h.post { Consentimiento.pedir(c, a) { r -> ok = r; latch.countDown() } }
                     latch.await(14, TimeUnit.SECONDS)
-                    if (!ok) {
-                        decir("negado")
-                        Mouth.say("Negado")
-                        Memoria.corregir(c, Hand.inst?.fg(), a.type)
-                        break
-                    }
+                    if (!ok) { decir("negado"); Mouth.say("Negado"); break }
 
                     ejecutar(c, a)
                     Thread.sleep(750)
@@ -149,7 +147,11 @@ object Loop {
         if (a.type == "open") {
             deshacer.addFirst { Hand.inst?.back() }
             val cn = Opener.resolve(a.text)
-            if (cn != null) Opener.fire(c, cn)
+            if (cn != null) {
+                Opener.fire(c, cn)
+                Thread.sleep(900)
+                Hand.inst?.fg()?.let { abiertas.add(it) }
+            }
         }
     }
 }
