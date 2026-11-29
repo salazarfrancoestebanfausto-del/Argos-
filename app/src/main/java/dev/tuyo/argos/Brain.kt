@@ -36,7 +36,7 @@ object Model {
         .writeTimeout(60, TimeUnit.SECONDS)
         .build()
 
-    fun call(c: Context, img: String, reglas: String, orden: String, hecho: String): String? {
+    fun call(c: Context, antes: String?, img: String, reglas: String, orden: String, hecho: String): String? {
         return runCatching {
             val sistema = SISTEMA + reglas + "\nSABES DEL DUEÑO:\n" + Aprender.perfil(c)
 
