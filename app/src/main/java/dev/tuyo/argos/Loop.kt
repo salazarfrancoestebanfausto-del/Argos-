@@ -13,6 +13,7 @@ object Loop {
     var ultimaAccion = ""
     var ultimoPkg: String? = null
     private val deshacer = ArrayDeque<() -> Unit>()
+    private val abiertas = HashSet<String>()
 
     fun retroceder() {
         val d = deshacer.removeFirstOrNull() ?: return
