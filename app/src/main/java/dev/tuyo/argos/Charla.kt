@@ -3,8 +3,8 @@ package dev.tuyo.argos
 import android.content.Context
 
 /**
- * Boca. Registro de genio: corto, seco, seguro. Vive en el telefono y lo dice.
- * Si no sabe, busca; si no hay red, se queda en lo que sabe.
+ * Boca. Registro de genio: corto, seco, seguro. Vive en el telefono.
+ * Si no sabe, pregunta una vez y guarda lo que le expliques.
  */
 object Charla {
 
@@ -69,25 +69,48 @@ object Charla {
         if (coincide(s, RISAS)) return "Jaja."
         if (s == "si" || s == "no" || s == "ok" || s == "vale") return "Hecho."
 
+        val cola = cola(c, s)
+        if (cola != null) return cola
+
         if (!corto && !pregunta) return null
-        return cola(c, s)
+        Duda.apunta(c, s)
+        return "No sé. Explícame."
     }
 
     fun fallo(): String = FALLOS.random()
 
-    private fun cola(c: Context, s: String): String {
+    /** Lo que el dueno dice despues de un "no se" es la respuesta. */
+    fun escucha(c: Context, t: String): String? {
+        val preg = Duda.pendiente(c) ?: return null
+        val s = limpiar(t)
+        if (s.isBlank()) return null
+        if (s.split(" ").size < 2) return null
+
+        Duda.guarda(c, preg, s, "dueño")
+        Lengua.mete(c, s)
+        Lengua.absorbe(c, s)
+        return "Anotado. Ya lo sé."
+    }
+
+    private fun cola(c: Context, s: String): String? {
+        val d = Duda.mira(c, s)
+        if (d != null) return d
+
         val p = Lengua.parecida(c, s)
         if (p != null) return p
 
         if (Saber.hayRed(c)) {
             val r = Saber.responde(c, s)
-            if (r != null) return r
+            if (r != null) {
+                Duda.guarda(c, s, r, "red")
+                return r
+            }
         }
 
-        if (!Lengua.lista(c)) return "No sé. Explícame."
+        if (!Lengua.lista(c)) return null
         val semilla = s.split(" ").firstOrNull { it.length > 3 && Lengua.conocida(c, it) }
         val f = Lengua.frase(c, semilla, 9)
-        return if (f.isBlank()) "No sé. Explícame." else f
+        return f.ifBlank { null }
     }
 
     private fun coincide(s: String, lista: List<String>): Boolean =
