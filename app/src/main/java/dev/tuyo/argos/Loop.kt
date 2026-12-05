@@ -267,7 +267,7 @@ object Loop {
                             val a = Action("type", text = escrito, pkg = fg ?: "")
                             decir("› " + a.describe())
                             if (!permiso(h, c, a)) { decir("negado"); Decir.say(c, "Negado."); break }
-                            val id = Diario.apunta(c, tarea, paso, fg, sig, "type", "campo", 0, 0)
+                            val id = Diario.apunta(c, tarea, paso, fg, sig, "type", escrito, 0, 0)
                             ultimaAccion = "type"
                             ultimoPkg = fg
                             ultimoId = id
@@ -377,7 +377,8 @@ object Loop {
                     val crudos = Diario.pasos(c, tarea)
                     val limpios = crudos.mapNotNull {
                         val x = it.split("|")
-                        if (x.size >= 2 && x[0] == "tap" && x[1].isNotBlank()) x[0] + "|" + x[1] + "|0|0" else null
+                        if (x.size >= 2 && (x[0] == "tap" || x[0] == "type") && x[1].isNotBlank())
+                            x[0] + "|" + x[1] + "|0|0" else null
                     }
                     Macro.guarda(c, ultimoPkg, sigUltima, meta, limpios)
                 }
