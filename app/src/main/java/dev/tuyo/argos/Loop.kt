@@ -32,8 +32,6 @@ object Loop {
     private val abiertas = HashSet<String>()
     private val vetados = HashSet<String>()
 
-    private class Cand(val clave: String, val texto: String, val x: Int, val y: Int)
-
     fun retroceder() {
         val d = deshacer.removeFirstOrNull() ?: return
         runCatching { d() }
@@ -68,7 +66,6 @@ object Loop {
             Decir.say(c, duda)
             return true
         }
-
         if (s == "olvida") {
             Duda.limpia(c)
             Decir.say(c, "Olvidado.")
@@ -288,7 +285,7 @@ object Loop {
                         }
                     }
 
-                    val cands = candidatos(antes)
+                    val cands = Eleccion.candidatos(antes)
                     if (cands.isEmpty()) {
                         decir("nada que pulsar, atrás")
                         hand.back()
@@ -298,7 +295,8 @@ object Loop {
                         continue
                     }
 
-                    val elegido = elegir(c, ctx, cands, t, fg, nuevo, erratica) ?: break
+                    val elegido = Eleccion.elige(c, ctx, cands, t, fg, nuevo, erratica, vetados)
+                        ?: break
                     val a = Action("tap", elegido.x, elegido.y, elegido.texto, fg ?: "")
                     decir("› " + a.describe() + " «" + elegido.texto.take(24) + "»")
                     if (!permiso(h, c, a)) { decir("negado"); Decir.say(c, "Negado."); break }
@@ -458,62 +456,4 @@ object Loop {
         }
         return null
     }
-
-    private fun candidatos(pantalla: String): List<Cand> {
-        val l = ArrayList<Cand>()
-        for (linea in pantalla.split('\n')) {
-            if (!linea.contains("[accion]")) continue
-            val i = linea.indexOf('"')
-            val j = linea.lastIndexOf('"')
-            val txt = if (i >= 0 && j > i) linea.substring(i + 1, j).trim() else ""
-            val a = linea.indexOf('(')
-            val b = linea.indexOf(',')
-            val d = linea.indexOf(')')
-            if (a < 0 || b < a || d < b) continue
-            val x = linea.substring(a + 1, b).trim().toIntOrNull() ?: continue
-            val y = linea.substring(b + 1, d).trim().toIntOrNull() ?: continue
-            val clave = if (txt.isNotBlank()) norm(txt) else "#" + x + "," + y
-            l.add(Cand(clave, txt, x, y))
-        }
-        return l
-    }
-
-    private fun norm(t: String): String =
-        t.lowercase().replace(Regex("[^a-zñáéíóúü0-9]+"), " ").trim().take(28)
-
-    private fun elegir(
-        c: Context, ctx: String, cands: List<Cand>, orden: String,
-        fg: String?, nuevo: Boolean, erratica: Boolean
-    ): Cand? {
-        if (cands.isEmpty()) return null
-        if (cands.size == 1) return cands[0]
-        val palabras = orden.lowercase()
-            .split(Regex("[^a-zñáéíóúü]+"))
-            .filter { it.length > 3 }
-        val inicio = fg != null && Ajustes.esInicio(c, fg)
-
-        var base = cands
-        if (inicio) {
-            val conNombre = cands.filter { cd ->
-                val t = cd.texto.lowercase()
-                palabras.any { t.contains(it) }
-            }
-            if (conNombre.isNotEmpty()) base = conNombre
-        }
-
-        if (vetados.isNotEmpty()) {
-            val libres = base.filter { it.clave !in vetados }
-            if (libres.isNotEmpty()) base = libres
-        }
-
-        val cur = Curio.nivel(c)
-        val foco = if (vetados.isEmpty()) 1.0 else 1.8
-        val peso = (if (inicio) 1.5 else 0.4) * (1.0 + cur) * foco
-        val extra = if (nuevo) 0.5 * cur else 0.0
-
-        val puntos = base.map { cd ->
-            val t = cd.texto.lowercase()
-            val cruce = palabras.count { t.contains(it) }
-            Valor.puntaje(c, ctx, cd.clave) + cruce * peso + extra
-        }
-        val ordenados = base.indices.sortedByDescending { puntos[it] }.map { bas
+}
