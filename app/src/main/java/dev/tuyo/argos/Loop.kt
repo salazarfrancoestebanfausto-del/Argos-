@@ -13,7 +13,7 @@ import java.util.concurrent.TimeUnit
  * Corteza prefrontal y cuerpo calloso.
  *
  * Mira los botones de la pantalla, los puntua con Valor y elige uno.
- * Lo desconocido pesa mas: la curiosidad empuja a probarlo.
+ * Termina cuando el objetivo aparece, no cuando se acaban los pasos.
  */
 object Loop {
 
@@ -46,7 +46,6 @@ object Loop {
         runCatching { Memoria.corregir(c, ultimoPkg, ultimaAccion) }
     }
 
-    /** Corrige la ultima accion: la penaliza fuerte, la veta y retrocede. */
     fun castigar() {
         val c = Hand.inst ?: return
         if (ultimoId > 0L) runCatching { Diario.marca(c, ultimoId, -1, 0) }
@@ -60,11 +59,43 @@ object Loop {
         Mouth.say("Vale.")
     }
 
+    /** Ordenes de voz sobre la propia nina. Devuelve true si la consume. */
+    private fun vozOrden(c: Context, t: String): Boolean {
+        val s = t.lowercase()
+        if (s == "duerme" || s == "a dormir" || s == "descansa" || s == "duérmete") {
+            Nina.dormir()
+            Mouth.say("Descanso.")
+            return true
+        }
+        if (s == "despierta" || s == "levántate" || s == "levanta") {
+            Nina.despertar()
+            Mouth.say("Aquí estoy.")
+            return true
+        }
+        if (s == "cállate" || s == "silencio" || s == "muda") {
+            Mouth.activo = false
+            c.getSharedPreferences("cfg", 0).edit().putBoolean("voz", false).apply()
+            return true
+        }
+        if (s == "habla" || s == "voz") {
+            Mouth.activo = true
+            c.getSharedPreferences("cfg", 0).edit().putBoolean("voz", true).apply()
+            Mouth.say("Hablo.")
+            return true
+        }
+        return false
+    }
+
     fun lanzar(c: Context, t: String, log: TextView?, alTerminar: (() -> Unit)? = null) {
         val h = Handler(Looper.getMainLooper())
-        val decir = { s: String -> h.post { log?.text = s }; Unit }
+        val decir = { s: String ->
+            Registro.escribe(c, s)
+            h.post { log?.text = s }
+            Unit
+        }
 
         if (corriendo) { decir("ocupado"); return }
+        if (vozOrden(c, t)) { alTerminar?.invoke(); return }
 
         val rap = Router.rapido(c, t)
         if (rap != null) {
@@ -80,6 +111,10 @@ object Loop {
             alTerminar?.invoke()
             return
         }
+
+        val meta = t.lowercase()
+            .split(Regex("[^a-zñáéíóúü]+"))
+            .filter { it.length > 3 && it != "argos" }
 
         var pendiente = textoAOrden(t)
         corriendo = true
@@ -197,6 +232,7 @@ object Loop {
                     val t0 = SystemClock.elapsedRealtime()
                     val hubo = huboEfecto(hand, previo, antes, fg)
                     val ms = SystemClock.elapsedRealtime() - t0
+                    val despues = hand.pantalla()
 
                     if (hubo) {
                         sinEfecto = 0
@@ -220,9 +256,15 @@ object Loop {
                         }
                     }
 
+                    if (logrado(c, hand.fg(), antes, despues, meta)) {
+                        decir("✓ logrado")
+                        Mouth.say("Listo.")
+                        break
+                    }
+
                     Memoria.ver(c, hand.fg(), "tap")
                     Animo.paso(c)
-                    Thread.sleep(Animo.espera(c))
+                    Thread.sleep(Animo.espera(c) + sinEfecto * 900L)
                 }
 
                 Animo.saciado(c)
@@ -238,6 +280,24 @@ object Loop {
             }
         }.start()
     }
+
+    private fun logrado(
+        c: Context, fg: String?, antes: String, despues: String, meta: List<String>
+    ): Boolean {
+        if (meta.isEmpty()) return false
+        if (fg != null && !Ajustes.esInicio(c, fg)) {
+            val n = nombre(c, fg)
+            if (n != null && meta.any { n.contains(it) }) return true
+        }
+        val a = antes.lowercase()
+        val d = despues.lowercase()
+        return meta.any { !a.contains(it) && d.contains(it) }
+    }
+
+    private fun nombre(c: Context, pkg: String): String? = runCatching {
+        val pm = c.packageManager
+        pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString().lowercase()
+    }.getOrNull()
 
     private fun permiso(h: Handler, c: Context, a: Action): Boolean {
         val latch = CountDownLatch(1)
