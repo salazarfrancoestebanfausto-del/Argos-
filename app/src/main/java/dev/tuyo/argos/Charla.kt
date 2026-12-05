@@ -22,6 +22,8 @@ object Charla {
         "para que sirves", "en que me ayudas")
     private val CASA = listOf("donde vives", "donde estas", "de donde eres",
         "que es este lugar")
+    private val ELOGIOS = listOf("bien hecha", "bien hecho", "que buena eres",
+        "eres buena", "muy bien", "buen trabajo", "lo hiciste bien")
     private val PREGUNTAS = listOf("que es", "que son", "quien es", "quien fue",
         "como se", "como funciona", "cuando", "donde queda", "por que",
         "cuanto", "que significa", "que sabes de", "hablame de")
@@ -49,6 +51,12 @@ object Charla {
         "Vivo en este aparato. Es mío también, un poco.",
         "En tu teléfono. Aquí es donde estoy y donde trabajo."
     )
+    private val ORGULLOS = listOf(
+        "Lo sé.",
+        "Obvio. Sigue.",
+        "Gracias. Dame otra.",
+        "Eso mismo pienso."
+    )
     private val FALLOS = listOf(
         "Ups. Anotado.",
         "Fallé. No vuelve a pasar.",
@@ -67,6 +75,7 @@ object Charla {
         if (coincide(s, IDENTIDAD)) return IDENTIDADES.random()
         if (coincide(s, CASA)) return CASAS.random()
         if (coincide(s, CAPACIDAD)) return CAPACIDADES.random()
+        if (coincide(s, ELOGIOS)) return ORGULLOS.random()
         if (coincide(s, ESTADO)) return ESTADOS.random()
         if (coincide(s, SALUDO)) return "Hola. Dime algo difícil."
         if (coincide(s, GRACIAS)) return "Obvio."
