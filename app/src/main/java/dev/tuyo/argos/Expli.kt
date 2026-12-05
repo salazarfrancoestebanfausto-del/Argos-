@@ -1,0 +1,61 @@
+package dev.tuyo.argos
+
+import android.content.Context
+
+/**
+ * Salida del bucle. Antes de preguntar, investiga: primero lo que ya le
+ * explicaste, despues la red. Solo si no hay nada pregunta, y cambia de
+ * frase segun cuantas veces fallo con eso.
+ *
+ * Si investiga y encuentra, no molesta. Si no encuentra, no finge: pregunta.
+ */
+object Expli {
+
+    private val PIDE = listOf(
+        "Eso no lo tengo. ¿Me lo explicas?",
+        "Lo busque y no salio. Explícamelo tú.",
+        "Otra vez con esto. Dime tú y lo guardo.",
+        "Me rindo con eso. Lo dejo anotado para después."
+    )
+    private val GRACIAS = listOf(
+        "Ya. Lo guardo.",
+        "Ahora sí. Anotado.",
+        "Con eso me queda.",
+        "Entendido. No lo vuelvo a preguntar."
+    )
+
+    /** Contesta sin molestar: memoria primero, red después. Null si no hay nada. */
+    fun busca(c: Context, frase: String): String? {
+        val t = Tema.terminoDe(frase)
+        if (t.isBlank()) return null
+
+        Tema.sabe(c, t)?.let { return "Me lo explicaste: " + recorta(it) }
+
+        if (!Saber.hayRed(c)) return null
+        val r = Saber.responde(c, frase) ?: return null
+        Tema.guarda(c, t, r)
+        return r
+    }
+
+    /** Pregunta, ya sin nada que investigar. */
+    fun pide(c: Context, frase: String): String {
+        val t = Tema.terminoDe(frase)
+        val n = Tema.veces(c, t)
+        Tema.marca(c, t)
+        return PIDE[n.coerceAtMost(PIDE.size - 1)]
+    }
+
+    /** Recibe tu explicacion del tema abierto, la aprende y la guarda. */
+    fun recibe(c: Context, texto: String): String? {
+        val t = Tema.pendiente(c) ?: return null
+        if (texto.split(" ").size < 3) return null
+        Lengua.absorbe(c, texto)
+        Lengua.mete(c, texto)
+        Tema.guarda(c, t, texto)
+        Tema.limpia(c)
+        return GRACIAS.random()
+    }
+
+    private fun recorta(t: String): String =
+        t.split(". ").first().take(160)
+}
