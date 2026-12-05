@@ -3,7 +3,8 @@ package dev.tuyo.argos
 import android.content.Context
 
 /**
- * Boca. Registro de genio: corto, seco, seguro. Habla poco y no se disculpa.
+ * Boca. Registro de genio: corto, seco, seguro.
+ * Si no sabe, busca; si no hay red, se queda en lo que sabe.
  */
 object Charla {
 
@@ -61,7 +62,6 @@ object Charla {
         if (s == "si" || s == "no" || s == "ok" || s == "vale") return "Hecho."
 
         if (!corto && !pregunta) return null
-        if (!Lengua.lista(c)) return null
         return cola(c, s)
     }
 
@@ -70,6 +70,13 @@ object Charla {
     private fun cola(c: Context, s: String): String {
         val p = Lengua.parecida(c, s)
         if (p != null) return p
+
+        if (Saber.hayRed(c)) {
+            val r = Saber.responde(c, s)
+            if (r != null) return r
+        }
+
+        if (!Lengua.lista(c)) return "No sé. Explícame."
         val semilla = s.split(" ").firstOrNull { it.length > 3 && Lengua.conocida(c, it) }
         val f = Lengua.frase(c, semilla, 9)
         return if (f.isBlank()) "No sé. Explícame." else f
