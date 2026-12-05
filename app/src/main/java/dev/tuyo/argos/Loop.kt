@@ -12,8 +12,8 @@ import java.util.concurrent.TimeUnit
 /**
  * Corteza prefrontal y cuerpo calloso.
  *
- * Toca por nodo cuando puede y por coordenada cuando no. Aprende del
- * resultado. Toma tareas de la cola sola si esta libre.
+ * Toca por nodo cuando puede. Aprende del resultado. Detecta sus fallas
+ * y las dice. Toma tareas de la cola sola si esta libre.
  */
 object Loop {
 
@@ -56,32 +56,32 @@ object Loop {
         ultimoId = 0L
         runCatching { Hand.inst?.back() }
         runCatching { Memoria.corregir(c, ultimoPkg, ultimaAccion) }
-        Mouth.say(Charla.fallo())
+        Decir.say(c, Charla.fallo())
     }
 
     private fun vozOrden(c: Context, t: String): Boolean {
         val s = t.lowercase().trim()
-        if (s.startsWith("apunta ") || s.startsWith("apunta: ")) {
+        if (s.startsWith("apunta ")) {
             val que = s.substringAfter(" ").trim()
             if (que.isNotEmpty()) {
                 Tareas.apunta(c, que)
-                Mouth.say("Anotado.")
+                Decir.say(c, "Anotado.")
             }
             return true
         }
         if (s == "pendientes" || s == "que tienes") {
             val n = Tareas.pendientes(c)
-            Mouth.say(if (n == 0) "Nada pendiente." else "$n pendientes.")
+            Decir.say(c, if (n == 0) "Nada pendiente." else "$n pendientes.")
             return true
         }
         if (s == "duerme" || s == "a dormir" || s == "descansa" || s == "duérmete") {
             Nina.dormir()
-            Mouth.say("Descanso.")
+            Decir.say(c, "Descanso.")
             return true
         }
         if (s == "despierta" || s == "levántate" || s == "levanta") {
             Nina.despertar()
-            Mouth.say("Aquí estoy.")
+            Decir.say(c, "Aquí estoy.")
             return true
         }
         if (s == "cállate" || s == "silencio" || s == "muda") {
@@ -92,7 +92,7 @@ object Loop {
         if (s == "habla" || s == "voz") {
             Mouth.activo = true
             c.getSharedPreferences("cfg", 0).edit().putBoolean("voz", true).apply()
-            Mouth.say("Hablo.")
+            Decir.say(c, "Hablo.")
             return true
         }
         return false
@@ -119,7 +119,7 @@ object Loop {
         val charla = Charla.responde(c, t)
         if (charla != null) {
             decir("«" + charla + "»")
-            Mouth.say(charla)
+            Decir.say(c, charla)
             alTerminar?.invoke()
             return
         }
@@ -140,7 +140,9 @@ object Loop {
                 val fin = System.currentTimeMillis() + RELOJ
                 var paso = 0
                 var sinEfecto = 0
+                var fallos = 0
                 var violaciones = 0
+                var erratica = false
                 val tarea = Diario.abrir(c)
 
                 while (corriendo && paso < PASOS && System.currentTimeMillis() < fin) {
@@ -150,7 +152,7 @@ object Loop {
                     val hand = Hand.inst
                     if (hand == null) {
                         decir("servicio caído")
-                        Mouth.say("Servicio caído")
+                        Decir.say(c, "Perdí el control del teléfono.")
                         break
                     }
 
@@ -160,7 +162,7 @@ object Loop {
                         violaciones++
                         if (violaciones >= 2) {
                             decir("app no permitida: " + fg)
-                            Mouth.say("App no permitida")
+                            Decir.say(c, "Esa app no la tengo permitida.")
                             break
                         }
                         hand.back()
@@ -185,6 +187,7 @@ object Loop {
                     val antes = hand.pantalla()
                     if (antes.isBlank()) {
                         decir("no puedo leer la pantalla")
+                        Decir.say(c, "No puedo leer esta pantalla.")
                         break
                     }
                     val sig = Diario.firma(antes)
@@ -197,7 +200,7 @@ object Loop {
                         if (campo != null) {
                             val a = Action("type", text = escrito, pkg = fg ?: "")
                             decir("› " + a.describe())
-                            if (!permiso(h, c, a)) { decir("negado"); Mouth.say("Negado"); break }
+                            if (!permiso(h, c, a)) { decir("negado"); Decir.say(c, "Negado."); break }
                             val id = Diario.apunta(c, tarea, paso, fg, sig, "type", "campo", 0, 0)
                             ultimaAccion = "type"
                             ultimoPkg = fg
@@ -226,10 +229,10 @@ object Loop {
                         continue
                     }
 
-                    val elegido = elegir(c, ctx, cands, t, fg, nuevo) ?: break
+                    val elegido = elegir(c, ctx, cands, t, fg, nuevo, erratica) ?: break
                     val a = Action("tap", elegido.x, elegido.y, elegido.texto, fg ?: "")
                     decir("› " + a.describe() + " «" + elegido.texto.take(24) + "»")
-                    if (!permiso(h, c, a)) { decir("negado"); Mouth.say("Negado"); break }
+                    if (!permiso(h, c, a)) { decir("negado"); Decir.say(c, "Negado."); break }
 
                     val id = Diario.apunta(
                         c, tarea, paso, fg, sig, "tap", elegido.clave, elegido.x, elegido.y
@@ -259,6 +262,8 @@ object Loop {
 
                     if (hubo) {
                         sinEfecto = 0
+                        fallos = 0
+                        Nina.animo(0)
                         Diario.marca(c, id, 1, ms)
                         if (nuevo) {
                             Curio.asombro(c)
@@ -269,19 +274,28 @@ object Loop {
                         hand.fg()?.let { if (it != fg) abiertas.add(it) }
                     } else {
                         sinEfecto++
+                        fallos++
                         Diario.marca(c, id, -1, ms)
                         Valor.refuerza(c, ctx, elegido.clave, -1)
                         decir("sin efecto")
+
+                        val queja = Defecto.revisa(c, sig, fallos, ms, vetados.size, nuevo)
+                        if (queja != null) {
+                            erratica = true
+                            Nina.animo(1)
+                            Decir.say(c, queja)
+                        }
+
                         if (sinEfecto >= 2) {
                             decir("la pantalla no reacciona")
-                            Mouth.say("La pantalla no reacciona")
+                            if (queja == null) Decir.say(c, "La pantalla no reacciona.")
                             break
                         }
                     }
 
                     if (logrado(c, hand.fg(), antes, despues, meta)) {
                         decir("✓ logrado")
-                        Mouth.say("Listo.")
+                        Decir.say(c, "Listo.")
                         break
                     }
 
@@ -388,8 +402,8 @@ object Loop {
         t.lowercase().replace(Regex("[^a-zñáéíóúü0-9]+"), " ").trim().take(28)
 
     private fun elegir(
-        c: Context, ctx: String, cands: List<Cand>,
-        orden: String, fg: String?, nuevo: Boolean
+        c: Context, ctx: String, cands: List<Cand>, orden: String,
+        fg: String?, nuevo: Boolean, erratica: Boolean
     ): Cand? {
         if (cands.isEmpty()) return null
         if (cands.size == 1) return cands[0]
@@ -423,7 +437,9 @@ object Loop {
             Valor.puntaje(c, ctx, cd.clave) + cruce * peso + extra
         }
         val ordenados = base.indices.sortedByDescending { puntos[it] }.map { base[it] }
-        if (Curio.explora(c) && vetados.isEmpty()) return ordenados.take(3).random()
+        if (!erratica && Curio.explora(c) && vetados.isEmpty()) {
+            return ordenados.take(3).random()
+        }
         return ordenados.first()
     }
 }
