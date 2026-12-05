@@ -4,17 +4,18 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 
 /**
- * Consulta. Cuando no sabe algo y hay red, lo busca en Wikipedia,
- * lo aprende y contesta. Sin red no intenta nada.
+ * Consulta. Cuando no sabe algo y hay red lo busca, lo aprende y contesta.
+ * Orden: diccionario para palabras, enciclopedia para conceptos, citas para frases.
+ * Sin red no intenta nada.
  */
 object Saber {
 
-    private const val BASE = "https://es.wikipedia.org/w/api.php"
+    private const val WIKI = "https://es.wikipedia.org/w/api.php"
+    private const val DICC = "https://es.wiktionary.org/w/api.php"
+    private const val CITAS = "https://es.wikiquote.org/w/api.php"
 
     fun hayRed(c: Context): Boolean = runCatching {
         val cm = c.getSystemService(ConnectivityManager::class.java) ?: return false
@@ -23,31 +24,57 @@ object Saber {
         cap.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }.getOrDefault(false)
 
-    fun responde(c: Context, pregunta: String): String? = runCatching {
-        val u = BASE + "?action=query&format=json&prop=extracts&exintro=1&explaintext=1" +
-            "&exchars=600&generator=search&gsrsearch=" +
-            URLEncoder.encode(pregunta, "UTF-8") + "&gsrlimit=1&gsrnamespace=0"
+    fun responde(c: Context, pregunta: String): String? {
+        val limpio = pregunta.trim()
+        if (limpio.isBlank()) return null
 
-        val cn = URL(u).openConnection() as HttpURLConnection
-        cn.connectTimeout = 12000
-        cn.readTimeout = 15000
-        cn.setRequestProperty("User-Agent", "Argos/1 (app personal)")
-        val json = try {
-            cn.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            cn.disconnect()
-        }
+        val palabra = limpio.split(" ").size <= 2
 
+        if (palabra) definicion(c, limpio)?.let { return it }
+        articulo(c, limpio)?.let { return it }
+        cita(c, limpio)?.let { return it }
+        if (!palabra) definicion(c, limpio)?.let { return it }
+        return null
+    }
+
+    private fun definicion(c: Context, palabra: String): String? {
+        val u = DICC + "?action=query&format=json&prop=extracts&explaintext=1" +
+            "&exintro=1&exchars=500&titles=" + URLEncoder.encode(palabra, "UTF-8")
+        val t = trozo(u, "pages") ?: return null
+        if (t.length < 40) return null
+        Lengua.mete(c, t)
+        return "«" + palabra + "»: " + t.take(220)
+    }
+
+    private fun articulo(c: Context, tema: String): String? {
+        val u = WIKI + "?action=query&format=json&prop=extracts&exintro=1&explaintext=1" +
+            "&exchars=700&generator=search&gsrsearch=" +
+            URLEncoder.encode(tema, "UTF-8") + "&gsrlimit=1&gsrnamespace=0"
+        val t = trozo(u, "pages") ?: return null
+        if (t.length < 80) return null
+        Lengua.mete(c, t)
+        return t.split(". ").take(2).joinToString(". ").take(260)
+    }
+
+    private fun cita(c: Context, tema: String): String? {
+        val u = CITAS + "?action=query&format=json&prop=extracts&explaintext=1" +
+            "&exchars=400&generator=search&gsrsearch=" +
+            URLEncoder.encode(tema, "UTF-8") + "&gsrlimit=1&gsrnamespace=0"
+        val t = trozo(u, "pages") ?: return null
+        if (t.length < 40) return null
+        Lengua.mete(c, t)
+        return t.split(". ").first().take(200)
+    }
+
+    private fun trozo(u: String, caja: String): String? {
+        val json = Red.baja(u) ?: return null
         val paginas = JSONObject(json).optJSONObject("query")
-            ?.optJSONObject("pages") ?: return null
+            ?.optJSONObject(caja) ?: return null
         val claves = paginas.keys()
         if (!claves.hasNext()) return null
         val p = paginas.optJSONObject(claves.next()) ?: return null
-        var t = p.optString("extract").trim()
-        if (t.length < 80) return null
-        t = t.replace(Regex("\\s+"), " ").trim()
-
-        Lengua.mete(c, t)
-        t.split(". ").take(2).joinToString(". ").take(260)
-    }.getOrNull()
+        return p.optString("extract")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+    }
 }
