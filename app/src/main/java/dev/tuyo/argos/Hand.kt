@@ -31,6 +31,7 @@ class Hand : AccessibilityService() {
         inst = this
         Nutricion.siToca(this) { }
         Preguntas.siToca(this)
+        Informe.siToca(this)
     }
 
     override fun onDestroy() { inst = null; super.onDestroy() }
