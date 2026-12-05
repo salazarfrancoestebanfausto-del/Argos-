@@ -39,12 +39,14 @@ object Nina {
     private var lp: WindowManager.LayoutParams? = null
     private var h: Handler? = null
     private var vista: Cuerpo? = null
+    private var toques = 0
 
     fun encender(c: Context) {
         val m = Handler(Looper.getMainLooper())
         h = m
         m.post {
-            if (ventana != null) return@post
+            ventana?.let { runCatching { wm?.removeView(it) } }
+            ventana = null
             val w = c.getSystemService(WindowManager::class.java) ?: return@post
             wm = w
             val d = c.resources.displayMetrics.density
@@ -56,6 +58,7 @@ object Nina {
                     runCatching { w.updateViewLayout(ventana, it) }
                 }
             }
+            v.isClickable = true
             vista = v
 
             val p = WindowManager.LayoutParams(
@@ -71,7 +74,8 @@ object Nina {
             lp = p
 
             runCatching { w.addView(v, p) }
-            ventana = v
+                .onSuccess { ventana = v }
+                .onFailure { ventana = null }
             v.andar()
         }
     }
@@ -327,12 +331,11 @@ object Nina {
                         } else {
                             val corto = System.currentTimeMillis() - abajo < 400
                             if (corto) {
+                                toques++
                                 postDelayed({
-                                    if (Nina.toques == 1) Nina.alTocar?.invoke()
-                                    else Nina.alDoble?.invoke()
-                                    Nina.toques = 0
+                                    if (toques == 1) alTocar?.invoke() else alDoble?.invoke()
+                                    toques = 0
                                 }, 260)
-                                Nina.toques++
                             }
                         }
                     }
@@ -342,6 +345,4 @@ object Nina {
             return true
         }
     }
-
-    private var toques = 0
 }
