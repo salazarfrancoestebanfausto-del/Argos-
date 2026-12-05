@@ -120,7 +120,7 @@ object Nina {
         private var globoHasta = 0L
         private var ultimoPaseo = 0L
         private var proximoPaseo = 6000L
-        private var proximoGlobo = 20000L
+        private var proximoGlobo = 14000L
         private var ultimoDecaimiento = 0L
         private var abajo = 0L
         private var arrastro = false
@@ -162,7 +162,7 @@ object Nina {
                     if (!duerme && !caminando && ahora - ultimoPaseo > proximoPaseo) paseo()
 
                     if (!duerme && ahora > proximoGlobo) {
-                        proximoGlobo = ahora + 35000L + (Math.random() * 30000L).toLong()
+                        proximoGlobo = ahora + 22000L + (Math.random() * 20000L).toLong()
                         decirAlgo()
                     }
 
@@ -196,7 +196,10 @@ object Nina {
                 Curio.nivel(c) > 0.75 -> "tengo curiosidad"
                 Fuentes.toca(c) -> "tengo hambre"
                 caracter == 1 -> "ando perdida"
-                else -> listOf("¿qué hacemos?", "aquí estoy", "te escucho").random()
+                else -> listOf(
+                    "¿qué hacemos?", "aquí estoy", "esto es mi casa",
+                    "te escucho", "¿me das algo?", "estoy en casa"
+                ).random()
             }
             globo(que)
         }
