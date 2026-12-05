@@ -128,15 +128,55 @@ class Hand : AccessibilityService() {
 
 object Consentimiento {
 
-    private val SIEMPRE = setOf("borrar", "pagar")
     private const val UMBRAL = 6
+
+    private val SIEMPRE = listOf(
+        "borrar", "eliminar", "pagar", "comprar", "enviar", "llamar",
+        "publicar", "bloquear", "archivar", "compartir"
+    )
+    private val PERSONALES = listOf(
+        "whatsapp", "telegram", "gmail", "mail", "correo", "instagram",
+        "facebook", "messenger", "banco", "bank", "nequi", "daviplata",
+        "sms", "telefono", "contacto", "galeria", "fotos"
+    )
+
     private var barra: View? = null
+
+    fun personalApp(pkg: String?): Boolean {
+        val p = (pkg ?: "").lowercase()
+        return PERSONALES.any { p.contains(it) }
+    }
+
+    fun personal(a: Action): Boolean {
+        val t = a.text.lowercase()
+        val p = a.pkg.lowercase()
+        return SIEMPRE.any { t.contains(it) } ||
+            PERSONALES.any { p.contains(it) || t.contains(it) }
+    }
+
+    private fun dice(a: Action): String {
+        val t = a.text.trim()
+        return when (a.type) {
+            "tap" -> if (t.isNotBlank()) "pulsar «" + t + "»" else "pulsar ahí"
+            "type" -> "escribir «" + t + "»"
+            "open" -> "abrir «" + t + "»"
+            "back" -> "volver atrás"
+            "swipe" -> "deslizar"
+            else -> a.type
+        }
+    }
 
     fun pedir(c: Context, a: Action, r: (Boolean) -> Unit) {
         val k = a.type + "|" + a.pkg
         val n = Memoria.contar(c, k)
-        if (a.type !in SIEMPRE && n >= UMBRAL) { mostrar(c, a, 2) { r(it) }; return }
-        mostrar(c, a, if (n == 0) 5 else 3) { ok ->
+        val per = personal(a)
+        val app = a.pkg.substringAfterLast('.')
+        val donde = if (app.isNotBlank()) " en " + app else ""
+        val dicho = "Voy a " + dice(a) + donde + ". ¿Sí?"
+        Decir.say(c, if (per) "Es personal. " + dicho else dicho)
+
+        if (!per && n >= UMBRAL) { mostrar(c, a, 2) { r(it) }; return }
+        mostrar(c, a, if (per || n == 0) 5 else 3) { ok ->
             if (ok) Memoria.aprobar(c, k)
             r(ok)
         }
@@ -151,7 +191,7 @@ object Consentimiento {
         raiz.orientation = LinearLayout.VERTICAL
         raiz.setPadding((d * 10).toInt(), (d * 10).toInt(), (d * 10).toInt(), (d * 10).toInt())
         val fondo = GradientDrawable()
-        fondo.cornerRadius = d * 14
+        fondo.cornerRadius = d * 18
         fondo.setColor(0xFF0E1216.toInt())
         fondo.setStroke((d * 1).toInt(), 0xFF22303A.toInt())
         raiz.background = fondo
@@ -162,8 +202,8 @@ object Consentimiento {
         que.textSize = 10f
 
         val porque = TextView(c)
-        porque.text = if (a.pkg.isNotBlank()) a.pkg else "orden del dueño"
-        porque.setTextColor(0xFF6E7781.toInt())
+        porque.text = if (personal(a)) "personal · " + a.pkg else a.pkg
+        porque.setTextColor(if (personal(a)) 0xFFFF8AD0.toInt() else 0xFF6E7781.toInt())
         porque.textSize = 8f
 
         val cuenta = TextView(c)
