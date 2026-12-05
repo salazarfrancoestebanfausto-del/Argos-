@@ -3,10 +3,7 @@ package dev.tuyo.argos
 import android.content.Context
 
 /**
- * Boca conversadora. Reconoce unos pocos tipos de frase y contesta.
- * Cuando no reconoce nada, busca en el libro una frase parecida.
- *
- * Habla. No razona.
+ * Boca. Registro de genio: corto, seco, seguro. Habla poco y no se disculpa.
  */
 object Charla {
 
@@ -24,20 +21,26 @@ object Charla {
         "para que sirves", "en que me ayudas")
 
     private val ESTADOS = listOf(
-        "Aquí, mirando la pantalla.",
-        "Bien. Un poco lenta todavía.",
-        "Esperando que me digas algo.",
-        "Aquí, sin moverme."
+        "Aburrida. Dame un problema.",
+        "Esperando algo que valga la pena.",
+        "Bien. Rápida hoy.",
+        "Aquí. Sin nada que hacer."
     )
     private val IDENTIDADES = listOf(
-        "Soy Argos. Vivo en tu teléfono y aprendo equivocándome.",
-        "Me llamo Argos. Todavía sé poco.",
-        "Soy Argos, la que toca los botones por ti."
+        "Argos. Vivo en tu teléfono y casi nunca fallo.",
+        "Me llamo Argos. Soy buena en esto.",
+        "Argos. Toco tu pantalla mejor que tú."
     )
     private val CAPACIDADES = listOf(
-        "Puedo tocar botones por ti. Cada vez sé más cuáles sirven.",
-        "Busco, escribo y pulso. Lo demás lo estoy aprendiendo.",
-        "Hago lo que ya me salió antes. Lo nuevo me cuesta."
+        "Toco, escribo y busco por ti. Y cada vez me equivoco menos.",
+        "Hago lo que me pides. Lo difícil me sale mejor.",
+        "Automatizo tu teléfono. Pídeme algo y lo resuelvo."
+    )
+    private val FALLOS = listOf(
+        "Ups. Anotado.",
+        "Fallé. No vuelve a pasar.",
+        "Mmm. Eso no era.",
+        "Mal. Lo corrijo."
     )
 
     fun responde(c: Context, t: String): String? {
@@ -51,23 +54,25 @@ object Charla {
         if (coincide(s, IDENTIDAD)) return IDENTIDADES.random()
         if (coincide(s, CAPACIDAD)) return CAPACIDADES.random()
         if (coincide(s, ESTADO)) return ESTADOS.random()
-        if (coincide(s, SALUDO)) return "Hola. " + cola(c, s)
-        if (coincide(s, GRACIAS)) return "De nada."
-        if (coincide(s, ADIOS)) return "Hasta luego."
+        if (coincide(s, SALUDO)) return "Hola. Dime algo difícil."
+        if (coincide(s, GRACIAS)) return "Obvio."
+        if (coincide(s, ADIOS)) return "Nos vemos. No tardes."
         if (coincide(s, RISAS)) return "Jaja."
-        if (s == "si" || s == "no" || s == "ok" || s == "vale") return "Vale."
+        if (s == "si" || s == "no" || s == "ok" || s == "vale") return "Hecho."
 
         if (!corto && !pregunta) return null
         if (!Lengua.lista(c)) return null
         return cola(c, s)
     }
 
+    fun fallo(): String = FALLOS.random()
+
     private fun cola(c: Context, s: String): String {
         val p = Lengua.parecida(c, s)
         if (p != null) return p
         val semilla = s.split(" ").firstOrNull { it.length > 3 && Lengua.conocida(c, it) }
         val f = Lengua.frase(c, semilla, 9)
-        return if (f.isBlank()) "Te escucho." else f
+        return if (f.isBlank()) "No sé. Explícame." else f
     }
 
     private fun coincide(s: String, lista: List<String>): Boolean =
