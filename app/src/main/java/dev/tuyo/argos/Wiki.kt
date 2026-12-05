@@ -13,9 +13,10 @@ import java.net.URLEncoder
 object Wiki {
 
     private val TEMAS = listOf(
-        "anime", "manga", "cultura japonesa", "ciencia", "historia universal",
-        "filosofia", "tecnologia", "biologia", "matematicas",
-        "literatura universal", "idiomas", "salud", "astronomia", "musica"
+        "anime", "manga", "seiyuu", "cultura japonesa", "videojuegos",
+        "programacion", "algoritmos", "inteligencia artificial", "matematicas",
+        "ciencia", "fisica", "historia universal", "filosofia", "biologia",
+        "literatura universal", "idiomas", "astronomia", "musica"
     )
 
     private const val BASE = "https://es.wikipedia.org/w/api.php"
