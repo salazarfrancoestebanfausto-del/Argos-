@@ -298,14 +298,30 @@ class Overlay : Service() {
         var dy = 0
         var px0 = 0f
         var py0 = 0f
+        var largo = false
+        val sostener = Runnable {
+            if (!largo) { largo = true; Panel.mostrar(this) }
+        }
         titulo.setOnTouchListener { _, e ->
-            if (e.actionMasked == MotionEvent.ACTION_DOWN) {
-                px0 = e.rawX; py0 = e.rawY; dx = lp.x; dy = lp.y
-            }
-            if (e.actionMasked == MotionEvent.ACTION_MOVE) {
-                lp.x = dx + (e.rawX - px0).toInt()
-                lp.y = dy + (e.rawY - py0).toInt()
-                runCatching { wm.updateViewLayout(raiz, lp) }
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    px0 = e.rawX
+                    py0 = e.rawY
+                    dx = lp.x
+                    dy = lp.y
+                    largo = false
+                    h.postDelayed(sostener, 500)
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (kotlin.math.abs(e.rawX - px0) + kotlin.math.abs(e.rawY - py0) > 12) {
+                        h.removeCallbacks(sostener)
+                        largo = true
+                        lp.x = dx + (e.rawX - px0).toInt()
+                        lp.y = dy + (e.rawY - py0).toInt()
+                        runCatching { wm.updateViewLayout(raiz, lp) }
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> h.removeCallbacks(sostener)
             }
             true
         }
