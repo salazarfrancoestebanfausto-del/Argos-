@@ -57,10 +57,18 @@ object Loop {
         runCatching { Hand.inst?.back() }
         runCatching { Memoria.corregir(c, ultimoPkg, ultimaAccion) }
         Decir.say(c, Charla.fallo())
+        corriendo = false
     }
 
     private fun vozOrden(c: Context, t: String): Boolean {
         val s = t.lowercase().trim()
+
+        val duda = Charla.escucha(c, s)
+        if (duda != null) {
+            Decir.say(c, duda)
+            return true
+        }
+
         if (s.startsWith("apunta ")) {
             val que = s.substringAfter(" ").trim()
             if (que.isNotEmpty()) {
@@ -86,6 +94,20 @@ object Loop {
                     }.start()
                 }
             }
+            return true
+        }
+        if (s.startsWith("presupuesto ")) {
+            val n = s.substringAfter(" ").trim().toIntOrNull()
+            if (n != null) {
+                Limite.fijar(c, n)
+                Decir.say(c, "Presupuesto en $n.")
+            } else {
+                Decir.say(c, "Dime un número.")
+            }
+            return true
+        }
+        if (s == "cuanto has hecho" || s == "cuanto llevas") {
+            Decir.say(c, "Hice " + Limite.hechas(c) + " de " + Limite.tope(c) + ".")
             return true
         }
         if (s == "duerme" || s == "a dormir" || s == "descansa" || s == "duérmete") {
@@ -202,12 +224,22 @@ object Loop {
                     if (paso == 1 && !inicio && pendiente == null && meta.isNotEmpty()) {
                         val m = Macro.busca(c, fg, meta)
                         if (m != null) {
+                            ultimoId = 0L
+                            ultimoObj = ""
+                            val per = Consentimiento.personalApp(fg)
                             decir("plan conocido de " + m.pasos.size + " pasos")
-                            val fallo = Macro.juega(c, m)
+                            Decir.say(c, if (per) "Es personal. Voy paso a paso."
+                            else "Ya sé cómo. Voy con " + m.pasos.size + " pasos.")
+                            val fallo = Macro.juega(c, m, per)
                             if (fallo < 0) {
                                 Macro.premia(c, m.id)
                                 decir("✓ plan completo")
                                 Decir.say(c, "Listo. Ya sabía cómo.")
+                                break
+                            }
+                            if (fallo == -2) {
+                                decir("plan cortado")
+                                Decir.say(c, "Cortado.")
                                 break
                             }
                             Macro.castiga(c, m.id)
@@ -483,8 +515,4 @@ object Loop {
         }
         val ordenados = base.indices.sortedByDescending { puntos[it] }.map { base[it] }
         if (!erratica && Curio.explora(c) && vetados.isEmpty()) {
-            return ordenados.take(3).random()
-        }
-        return ordenados.first()
-    }
-}
+            ret
