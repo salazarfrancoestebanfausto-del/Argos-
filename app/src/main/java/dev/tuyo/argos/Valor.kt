@@ -5,22 +5,16 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import kotlin.math.exp
-import kotlin.math.ln
 import kotlin.math.sqrt
 
 /**
  * Ganglios basales. Tabla de valor por contexto y objetivo.
  *
  * Cada boton de cada pantalla arranca con valor desconocido. Si tocarlo
- * sirve, sube; si no, baja. Con el tiempo la tabla prefiere lo que funciona
- * y deja de perder tiempo en lo que no.
+ * sirve, sube; si no, baja. Con el tiempo prefiere lo que funciona.
  *
- * Regla de actualizacion: error de prediccion.
+ * Regla: error de prediccion.
  *   V <- V + alfa * (r - V)
- * Donde r es +1 si acerto, -1 si fallo.
- *
- * Eleccion: se suma un bono a lo poco probado, para que lo nuevo tenga
- * turno, y luego se sortea con una ruleta cargada (softmax).
  */
 object Valor {
 
@@ -58,7 +52,6 @@ object Valor {
         return b.writableDatabase
     }
 
-    /** Valor crudo. 0 si nunca se probo. */
     fun valor(c: Context, ctx: String, obj: String): Double {
         val r = runCatching {
             db(c).rawQuery(
@@ -69,7 +62,6 @@ object Valor {
         return r.getOrDefault(0.0)
     }
 
-    /** Veces probado. */
     fun veces(c: Context, ctx: String, obj: String): Int {
         val r = runCatching {
             db(c).rawQuery(
@@ -105,10 +97,7 @@ object Valor {
         }
     }
 
-    /**
-     * Sortea un candidato con ruleta cargada sobre los puntajes.
-     * Devuelve null si no hay candidatos.
-     */
+    /** Sortea un candidato con ruleta cargada sobre los puntajes. */
     fun elige(c: Context, ctx: String, candidatos: List<String>): String? {
         if (candidatos.isEmpty()) return null
         if (candidatos.size == 1) return candidatos[0]
@@ -127,7 +116,6 @@ object Valor {
         return candidatos.last()
     }
 
-    /** Los mejores de esta pantalla, para ordenar o para mostrar. */
     fun mejores(c: Context, ctx: String, limite: Int = 5): List<String> {
         val r = runCatching {
             db(c).rawQuery(
@@ -142,7 +130,6 @@ object Valor {
         return r.getOrDefault(emptyList())
     }
 
-    /** Cuantos objetivos distintos hay en este contexto. */
     fun ancho(c: Context, ctx: String): Int {
         val r = runCatching {
             db(c).rawQuery(
@@ -153,12 +140,14 @@ object Valor {
         return r.getOrDefault(0)
     }
 
-    /** Tira lo viejo y lo que nunca sirvio. */
+    /** Borra lo aprendido de una pantalla. */
+    fun olvidar(c: Context, ctx: String) {
+        runCatching { db(c).delete("v", "ctx = ?", arrayOf(ctx)) }
+    }
+
     fun podar(c: Context) {
         runCatching {
-            db(c).execSQL(
-                "DELETE FROM v WHERE v < -0.3 AND n > 4"
-            )
+            db(c).execSQL("DELETE FROM v WHERE v < -0.3 AND n > 4")
             db(c).execSQL(
                 "DELETE FROM v WHERE ts < ?",
                 arrayOf((System.currentTimeMillis() - 30L * 86400000L).toString())
