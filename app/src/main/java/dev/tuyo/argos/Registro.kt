@@ -18,7 +18,7 @@ object Registro {
         runCatching {
             val x = f(c)
             if (x.length() > MAX) x.writeText("")
-            x.append(hora.format(Date()) + "  " + t + "\n")
+            x.appendText(hora.format(Date()) + "  " + t + "\n")
         }
     }
 
