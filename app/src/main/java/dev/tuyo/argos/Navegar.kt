@@ -5,7 +5,7 @@ import android.content.Intent
 import android.net.Uri
 
 /**
- * Navegar. Abre el navegador, entra al primer resultado, baja y lee.
+ * Navegar. Abre el navegador, elige el mejor resultado, baja y lee.
  * Devuelve un resumen. Aprende lo que lee.
  */
 object Navegar {
@@ -16,7 +16,8 @@ object Navegar {
     )
     private val BASURA = listOf(
         "duckduckgo", "configuración", "ajustes", "privacidad", "cookies",
-        "aceptar", "compartir", "imágenes", "vídeos", "noticias", "siguiente"
+        "aceptar", "compartir", "imágenes", "vídeos", "noticias", "siguiente",
+        "anuncio", "patrocinado", "publicidad", "más resultados"
     )
 
     fun tema(): String = TEMAS.random()
@@ -29,22 +30,19 @@ object Navegar {
         true
     }.getOrDefault(false)
 
-    /** Secuencia completa. Devuelve el resumen o null. */
     fun navegar(c: Context, consulta: String): String? {
         val hand = Hand.inst ?: return null
         if (!abrir(c, consulta)) return null
         Thread.sleep(4500)
 
         val res = resultados(c)
-        if (res.isNotEmpty() && hand.tocarTexto(res.first())) {
-            Thread.sleep(4500)
-        }
+        if (res.isNotEmpty() && hand.tocarTexto(res.first())) Thread.sleep(4500)
 
         val texto = leerLargo(c)
         return resumen(texto)
     }
 
-    /** Titulos de resultado que se pueden pulsar. */
+    /** Titulos candidatos, los mejores primero. */
     private fun resultados(c: Context): List<String> {
         val p = Hand.inst?.pantalla() ?: return emptyList()
         return p.split('\n')
@@ -54,15 +52,24 @@ object Navegar {
                 val j = l.lastIndexOf('"')
                 if (i < 0 || j <= i) return@mapNotNull null
                 val t = l.substring(i + 1, j).trim()
-                if (t.length !in 18..90) return@mapNotNull null
-                if (BASURA.any { t.lowercase().contains(it) }) return@mapNotNull null
-                t
+                if (t.length !in 20..95) return@mapNotNull null
+                val bajo = t.lowercase()
+                if (BASURA.any { bajo.contains(it) }) return@mapNotNull null
+                if (!t.contains(" ")) return@mapNotNull null
+                val puntos = when {
+                    t.length in 35..80 -> 3
+                    t.length in 25..34 -> 2
+                    else -> 1
+                }
+                if (t == t.uppercase()) puntos - 1 else puntos
+                t to puntos
             }
-            .distinct()
+            .distinctBy { it.first }
+            .sortedByDescending { it.second }
+            .map { it.first }
             .take(5)
     }
 
-    /** Baja varias veces y junta el texto util. */
     private fun leerLargo(c: Context): String {
         val hand = Hand.inst ?: return ""
         val sb = StringBuilder()
@@ -89,21 +96,18 @@ object Navegar {
         return texto
     }
 
-    /** Dos frases con mas vocabulario distinto, que suelen ser las utiles. */
     private fun resumen(texto: String): String? {
         val frases = texto.split(". ")
             .map { it.trim() }
             .filter { it.length in 40..200 }
             .distinct()
         if (frases.isEmpty()) return null
-        val mejores = frases
+        return frases
             .sortedByDescending { f -> f.lowercase().split(" ").distinct().size }
             .take(2)
-        return mejores.joinToString(". ").take(300)
+            .joinToString(". ")
+            .take(300)
     }
 
-    fun leer(c: Context): String? {
-        val t = leerLargo(c)
-        return resumen(t)
-    }
+    fun leer(c: Context): String? = resumen(leerLargo(c))
 }
