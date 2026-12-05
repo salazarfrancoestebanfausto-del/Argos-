@@ -236,6 +236,13 @@ object Nina {
             val cabezaY = base - 92f * d
             val r = 17f * d
             val vaiven = kotlin.math.sin(fase) * 3f * d
+            val brazo = kotlin.math.sin(fase) * 2.5f * d
+
+            val piel = 0xFFFBE3D6.toInt()
+            val tela = 0xFF3E2E5C.toInt()
+            val falda = 0xFF5B3E7A.toInt()
+            val media = 0xFF241E33.toInt()
+            val oro = 0xFFF2C94C.toInt()
 
             pelo.shader = LinearGradient(
                 0f, cabezaY - 30f * d, 0f, base,
@@ -246,62 +253,97 @@ object Nina {
 
             camino.reset()
             camino.addOval(
-                RectF(cx - r * 1.7f, cabezaY - r * 1.2f, cx + r * 1.7f, base - 6f * d),
+                RectF(cx - r * 1.6f, cabezaY - r * 1.2f, cx + r * 1.6f, base - 4f * d),
                 Path.Direction.CW)
             canvas.drawPath(camino, pelo)
 
             camino.reset()
-            camino.moveTo(cx - r * 1.5f, cabezaY)
-            camino.quadTo(cx - r * 3.2f + vaiven, cabezaY + 40f * d, cx - r * 2.2f, base - 4f * d)
-            camino.lineTo(cx - r * 0.9f, base - 12f * d)
+            camino.moveTo(cx - r * 1.4f, cabezaY)
+            camino.quadTo(cx - r * 3f + vaiven, cabezaY + 40f * d, cx - r * 2f, base - 2f * d)
+            camino.lineTo(cx - r * 0.8f, base - 10f * d)
             camino.close()
             canvas.drawPath(camino, pelo)
 
             camino.reset()
-            camino.moveTo(cx + r * 1.5f, cabezaY)
-            camino.quadTo(cx + r * 3.2f - vaiven, cabezaY + 40f * d, cx + r * 2.2f, base - 4f * d)
-            camino.lineTo(cx + r * 0.9f, base - 12f * d)
+            camino.moveTo(cx + r * 1.4f, cabezaY)
+            camino.quadTo(cx + r * 3f - vaiven, cabezaY + 40f * d, cx + r * 2f, base - 2f * d)
+            camino.lineTo(cx + r * 0.8f, base - 10f * d)
             camino.close()
             canvas.drawPath(camino, pelo)
 
-            pincel.color = 0xFF241E33.toInt()
-            pincel.strokeWidth = 5f * d
+            pincel.color = media
+            pincel.strokeWidth = 5.5f * d
             pincel.style = Paint.Style.STROKE
-            canvas.drawLine(cx - 7f * d, base - 34f * d, cx - 9f * d + vaiven, base, pincel)
-            canvas.drawLine(cx + 7f * d, base - 34f * d, cx + 9f * d - vaiven, base, pincel)
+            canvas.drawLine(cx - 5f * d, base - 30f * d, cx - 6f * d + vaiven, base - 4f * d, pincel)
+            canvas.drawLine(cx + 5f * d, base - 30f * d, cx + 6f * d - vaiven, base - 4f * d, pincel)
+            pincel.style = Paint.Style.FILL
+            pincel.color = 0xFF17121F.toInt()
+            canvas.drawOval(RectF(cx - 9f * d, base - 6f * d, cx - 2f * d, base), pincel)
+            canvas.drawOval(RectF(cx + 2f * d, base - 6f * d, cx + 9f * d, base), pincel)
+
+            pincel.color = falda
+            camino.reset()
+            camino.moveTo(cx - 8f * d, base - 54f * d)
+            camino.lineTo(cx + 8f * d, base - 54f * d)
+            camino.quadTo(cx + 17f * d, base - 42f * d, cx + 19f * d, base - 30f * d)
+            camino.quadTo(cx, base - 26f * d, cx - 19f * d, base - 30f * d)
+            camino.quadTo(cx - 17f * d, base - 42f * d, cx - 8f * d, base - 54f * d)
+            camino.close()
+            canvas.drawPath(camino, pincel)
+
+            pincel.color = 0xFF4A3265.toInt()
+            pincel.strokeWidth = 1.2f * d
+            pincel.style = Paint.Style.STROKE
+            for (i in -1..1) {
+                canvas.drawLine(cx + i * 6f * d, base - 52f * d, cx + i * 11f * d, base - 29f * d, pincel)
+            }
             pincel.style = Paint.Style.FILL
 
-            pincel.color = 0xFF5B3E7A.toInt()
+            pincel.color = tela
             camino.reset()
-            camino.moveTo(cx - 10f * d, base - 44f * d)
-            camino.lineTo(cx + 10f * d, base - 44f * d)
-            camino.lineTo(cx + 18f * d, base - 26f * d)
-            camino.lineTo(cx - 18f * d, base - 26f * d)
+            camino.moveTo(cx - 10f * d, base - 74f * d)
+            camino.quadTo(cx - 12f * d, base - 62f * d, cx - 8f * d, base - 53f * d)
+            camino.lineTo(cx + 8f * d, base - 53f * d)
+            camino.quadTo(cx + 12f * d, base - 62f * d, cx + 10f * d, base - 74f * d)
+            camino.quadTo(cx, base - 78f * d, cx - 10f * d, base - 74f * d)
             camino.close()
             canvas.drawPath(camino, pincel)
 
-            pincel.color = 0xFF3E2E5C.toInt()
+            pincel.color = 0xFF2E2244.toInt()
             camino.reset()
-            camino.moveTo(cx - 11f * d, base - 68f * d)
-            camino.lineTo(cx + 11f * d, base - 68f * d)
-            camino.lineTo(cx + 12f * d, base - 44f * d)
-            camino.lineTo(cx - 12f * d, base - 44f * d)
+            camino.moveTo(cx - 10f * d, base - 74f * d)
+            camino.lineTo(cx - 3f * d, base - 66f * d)
+            camino.lineTo(cx - 1f * d, base - 70f * d)
+            camino.close()
+            camino.moveTo(cx + 10f * d, base - 74f * d)
+            camino.lineTo(cx + 3f * d, base - 66f * d)
+            camino.lineTo(cx + 1f * d, base - 70f * d)
             camino.close()
             canvas.drawPath(camino, pincel)
 
-            pincel.color = 0xFFF2C94C.toInt()
+            pincel.color = piel
+            pincel.strokeWidth = 4.2f * d
+            pincel.style = Paint.Style.STROKE
+            canvas.drawLine(cx - 9f * d, base - 73f * d, cx - 15f * d + brazo, base - 54f * d, pincel)
+            canvas.drawLine(cx + 9f * d, base - 73f * d, cx + 15f * d - brazo, base - 54f * d, pincel)
+            pincel.style = Paint.Style.FILL
+            canvas.drawCircle(cx - 15.5f * d + brazo, base - 52f * d, 2.6f * d, pincel)
+            canvas.drawCircle(cx + 15.5f * d - brazo, base - 52f * d, 2.6f * d, pincel)
+
+            pincel.color = oro
             camino.reset()
-            camino.moveTo(cx, base - 58f * d)
-            camino.lineTo(cx - 6f * d, base - 64f * d)
-            camino.lineTo(cx - 4f * d, base - 52f * d)
+            camino.moveTo(cx, base - 66f * d)
+            camino.lineTo(cx - 5f * d, base - 70f * d)
+            camino.lineTo(cx - 3f * d, base - 62f * d)
             camino.close()
-            camino.moveTo(cx, base - 58f * d)
-            camino.lineTo(cx + 6f * d, base - 64f * d)
-            camino.lineTo(cx + 4f * d, base - 52f * d)
+            camino.moveTo(cx, base - 66f * d)
+            camino.lineTo(cx + 5f * d, base - 70f * d)
+            camino.lineTo(cx + 3f * d, base - 62f * d)
             camino.close()
             canvas.drawPath(camino, pincel)
 
-            pincel.color = 0xFFFBE3D6.toInt()
+            pincel.color = piel
+            canvas.drawRect(cx - 3f * d, cabezaY + r * 0.8f, cx + 3f * d, base - 74f * d, pincel)
             canvas.drawCircle(cx, cabezaY, r, pincel)
 
             pincel.color = 0xFFF8F8FD.toInt()
@@ -312,7 +354,7 @@ object Nina {
             camino.close()
             canvas.drawPath(camino, pelo)
 
-            pincel.color = 0xFFF2C94C.toInt()
+            pincel.color = oro
             camino.reset()
             val cw = r * 1.5f
             val cy = cabezaY - r * 1.1f
