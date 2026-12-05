@@ -12,8 +12,8 @@ import java.util.concurrent.TimeUnit
 /**
  * Corteza prefrontal y cuerpo calloso.
  *
- * Toca por nodo cuando puede. Aprende del resultado. Detecta sus fallas
- * y las dice. Si esta libre, la Vida la pone a hacer algo.
+ * Primero intenta un plan conocido. Si no hay o falla, tantea y aprende.
+ * Detecta sus fallas y las dice. Si esta libre, la Vida la pone a algo.
  */
 object Loop {
 
@@ -157,6 +157,8 @@ object Loop {
                 var fallos = 0
                 var violaciones = 0
                 var erratica = false
+                var salio = false
+                var sigUltima = ""
                 val tarea = Diario.abrir(c)
 
                 while (corriendo && paso < PASOS && System.currentTimeMillis() < fin) {
@@ -195,6 +197,24 @@ object Loop {
                         decir("abro por nombre")
                         Thread.sleep(1400)
                         continue
+                    }
+
+                    if (paso == 1 && !inicio && pendiente == null && meta.isNotEmpty()) {
+                        val m = Macro.busca(c, fg, meta)
+                        if (m != null) {
+                            decir("plan conocido de " + m.pasos.size + " pasos")
+                            val fallo = Macro.juega(c, m)
+                            if (fallo < 0) {
+                                Macro.premia(c, m.id)
+                                decir("✓ plan completo")
+                                Decir.say(c, "Listo. Ya sabía cómo.")
+                                break
+                            }
+                            Macro.castiga(c, m.id)
+                            Macro.poda(c)
+                            decir("plan falló en el paso " + (fallo + 1))
+                            Decir.say(c, "Mi plan no sirvió. Improviso.")
+                        }
                     }
 
                     decir("paso " + paso + ": mirando…")
@@ -310,12 +330,23 @@ object Loop {
                     if (logrado(c, hand.fg(), antes, despues, meta)) {
                         decir("✓ logrado")
                         Decir.say(c, "Listo.")
+                        salio = true
+                        sigUltima = sig
                         break
                     }
 
                     Memoria.ver(c, hand.fg(), "tap")
                     Animo.paso(c)
                     Thread.sleep(Animo.espera(c) + sinEfecto * 900L)
+                }
+
+                if (salio) {
+                    val crudos = Diario.pasos(c, tarea)
+                    val limpios = crudos.mapNotNull {
+                        val x = it.split("|")
+                        if (x.size >= 2 && x[0] == "tap" && x[1].isNotBlank()) x[0] + "|" + x[1] + "|0|0" else null
+                    }
+                    Macro.guarda(c, ultimoPkg, sigUltima, meta, limpios)
                 }
 
                 Animo.saciado(c)
