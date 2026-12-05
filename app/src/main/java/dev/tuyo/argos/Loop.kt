@@ -13,8 +13,7 @@ import java.util.concurrent.TimeUnit
  * Corteza prefrontal y cuerpo calloso.
  *
  * Ya no piensa con el modelo. Mira los botones que hay en pantalla, los
- * puntua con Valor y elige uno. Si sirvio, sube; si no, baja. El modelo
- * queda solo para cuando se le pida editar codigo desde Forja.
+ * puntua con Valor y elige uno. Si sirvio, sube; si no, baja.
  */
 object Loop {
 
@@ -92,7 +91,7 @@ object Loop {
 
                     val fg = hand.fg()
                     if (fg != null && fg != PROPIO && fg !in abiertas &&
-                        !Ajustes.dejaPasar(c, fg)) {
+                        !Ajustes.esInicio(c, fg) && !Ajustes.dejaPasar(c, fg)) {
                         violaciones++
                         if (violaciones >= 2) {
                             decir("app no permitida: " + fg)
@@ -155,7 +154,7 @@ object Loop {
                         continue
                     }
 
-                    val elegido = elegir(c, ctx, cands, t) ?: break
+                    val elegido = elegir(c, ctx, cands, t, fg) ?: break
                     val a = Action("tap", elegido.x, elegido.y, elegido.texto, fg ?: "")
                     decir("› " + a.describe() + " «" + elegido.texto.take(24) + "»")
                     if (!permiso(h, c, a)) { decir("negado"); Mouth.say("Negado"); break }
@@ -269,18 +268,30 @@ object Loop {
     private fun norm(t: String): String =
         t.lowercase().replace(Regex("[^a-zñáéíóúü0-9]+"), " ").trim().take(28)
 
-    private fun elegir(c: Context, ctx: String, cands: List<Cand>, orden: String): Cand? {
+    private fun elegir(c: Context, ctx: String, cands: List<Cand>, orden: String, fg: String?): Cand? {
         if (cands.isEmpty()) return null
         if (cands.size == 1) return cands[0]
         val palabras = orden.lowercase()
             .split(Regex("[^a-zñáéíóúü]+"))
             .filter { it.length > 3 }
-        val puntos = cands.map { cd ->
-            val txt = cd.texto.lowercase()
-            val cruce = palabras.count { txt.contains(it) }
-            Valor.puntaje(c, ctx, cd.clave) + cruce * 0.4
+        val inicio = fg != null && Ajustes.esInicio(c, fg)
+
+        var base = cands
+        if (inicio) {
+            val conNombre = cands.filter { cd ->
+                val t = cd.texto.lowercase()
+                palabras.any { t.contains(it) }
+            }
+            if (conNombre.isNotEmpty()) base = conNombre
         }
-        val ordenados = cands.indices.sortedByDescending { puntos[it] }.map { cands[it] }
+
+        val peso = if (inicio) 1.5 else 0.4
+        val puntos = base.map { cd ->
+            val t = cd.texto.lowercase()
+            val cruce = palabras.count { t.contains(it) }
+            Valor.puntaje(c, ctx, cd.clave) + cruce * peso
+        }
+        val ordenados = base.indices.sortedByDescending { puntos[it] }.map { base[it] }
         if (Math.random() < 0.15) return ordenados.take(3).random()
         return ordenados.first()
     }
