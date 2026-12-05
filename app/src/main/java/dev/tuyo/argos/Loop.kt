@@ -30,6 +30,7 @@ object Loop {
     private var ultimoObj = ""
     private val deshacer = ArrayDeque<() -> Unit>()
     private val abiertas = HashSet<String>()
+    private val vetados = HashSet<String>()
 
     private class Cand(val clave: String, val texto: String, val x: Int, val y: Int)
 
@@ -43,6 +44,20 @@ object Loop {
             ultimoId = 0L
         }
         runCatching { Memoria.corregir(c, ultimoPkg, ultimaAccion) }
+    }
+
+    /** Corrige la ultima accion: la penaliza fuerte, la veta y retrocede. */
+    fun castigar() {
+        val c = Hand.inst ?: return
+        if (ultimoId > 0L) runCatching { Diario.marca(c, ultimoId, -1, 0) }
+        if (ultimoObj.isNotEmpty()) {
+            vetados.add(ultimoObj)
+            runCatching { Valor.refuerza(c, ultimoCtx, ultimoObj, -3) }
+        }
+        ultimoId = 0L
+        runCatching { Hand.inst?.back() }
+        runCatching { Memoria.corregir(c, ultimoPkg, ultimaAccion) }
+        Mouth.say("Vale.")
     }
 
     fun lanzar(c: Context, t: String, log: TextView?, alTerminar: (() -> Unit)? = null) {
@@ -70,6 +85,8 @@ object Loop {
         corriendo = true
         deshacer.clear()
         abiertas.clear()
+        vetados.clear()
+        Castigo.mostrar(c)
 
         Thread {
             try {
@@ -216,6 +233,7 @@ object Loop {
                 decir("error: " + e.javaClass.simpleName)
             } finally {
                 corriendo = false
+                Castigo.ocultar()
                 h.post { alTerminar?.invoke() }
             }
         }.start()
@@ -296,8 +314,14 @@ object Loop {
             if (conNombre.isNotEmpty()) base = conNombre
         }
 
+        if (vetados.isNotEmpty()) {
+            val libres = base.filter { it.clave !in vetados }
+            if (libres.isNotEmpty()) base = libres
+        }
+
         val cur = Curio.nivel(c)
-        val peso = (if (inicio) 1.5 else 0.4) * (1.0 + cur)
+        val foco = if (vetados.isEmpty()) 1.0 else 1.8
+        val peso = (if (inicio) 1.5 else 0.4) * (1.0 + cur) * foco
         val extra = if (nuevo) 0.5 * cur else 0.0
 
         val puntos = base.map { cd ->
@@ -306,7 +330,7 @@ object Loop {
             Valor.puntaje(c, ctx, cd.clave) + cruce * peso + extra
         }
         val ordenados = base.indices.sortedByDescending { puntos[it] }.map { base[it] }
-        if (Curio.explora(c)) return ordenados.take(3).random()
+        if (Curio.explora(c) && vetados.isEmpty()) return ordenados.take(3).random()
         return ordenados.first()
     }
 }
