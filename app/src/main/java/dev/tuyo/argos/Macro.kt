@@ -65,7 +65,6 @@ object Macro {
         runCatching { db(c).insert("m", null, v) }
     }
 
-    /** La mejor macro para esta app y estas palabras. null si no hay. */
     fun busca(c: Context, pkg: String?, meta: List<String>): M? {
         if (pkg == null || meta.isEmpty()) return null
         val r = runCatching {
@@ -102,23 +101,19 @@ object Macro {
         }
     }
 
-    /**
-     * Ejecuta una macro. Cada paso es "accion|objetivo|x|y".
-     * Si un paso no prende, para y devuelve el indice del fallo (-1 si todo bien).
-     */
+    /** Ejecuta una macro. Devuelve el indice del paso que fallo, o -1 si completo. */
     fun juega(c: Context, m: M): Int {
         val hand = Hand.inst ?: return 0
         for (i in m.pasos.indices) {
             val p = m.pasos[i].split("|")
-            if (p.size < 4) continue
+            if (p.size < 2) continue
             val tipo = p[0]
             val objetivo = p[1]
-            if (tipo != "tap") continue
+            if (tipo != "tap" || objetivo.isBlank()) continue
 
             val antes = hand.pantalla()
             val previo = hand.ultimoToque
-            val hecho = objetivo.isNotBlank() && hand.tocarTexto(objetivo)
-            if (!hecho) return i
+            if (!hand.tocarTexto(objetivo)) return i
 
             var hubo = false
             val fin = System.currentTimeMillis() + 2000
@@ -132,7 +127,6 @@ object Macro {
         return -1
     }
 
-    /** Tira las macros que fallan mas de lo que aciertan. */
     fun poda(c: Context) {
         runCatching { db(c).execSQL("DELETE FROM m WHERE mal >= 3 AND mal > bien") }
     }
