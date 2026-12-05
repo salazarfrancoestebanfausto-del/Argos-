@@ -1,7 +1,6 @@
 package dev.tuyo.argos
 
 import android.content.Context
-import android.content.pm.PackageManager
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
@@ -34,6 +33,7 @@ object Informe {
     }
 
     fun recien(c: Context, tarea: Long) {
+        Nina.trabajo(c)
         val h = Handler(Looper.getMainLooper())
         Thread {
             val t = relato(c, 0L, listOf(tarea))
