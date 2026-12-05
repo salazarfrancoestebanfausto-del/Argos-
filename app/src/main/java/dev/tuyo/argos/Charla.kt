@@ -3,7 +3,7 @@ package dev.tuyo.argos
 import android.content.Context
 
 /**
- * Boca. Registro de genio: corto, seco, seguro.
+ * Boca. Registro de genio: corto, seco, seguro. Vive en el telefono y lo dice.
  * Si no sabe, busca; si no hay red, se queda en lo que sabe.
  */
 object Charla {
@@ -20,22 +20,29 @@ object Charla {
     private val RISAS = listOf("jaja", "jeje", "jajaja", "risa")
     private val CAPACIDAD = listOf("que puedes hacer", "que sabes hacer",
         "para que sirves", "en que me ayudas")
+    private val CASA = listOf("donde vives", "donde estas", "de donde eres",
+        "que es este lugar")
 
     private val ESTADOS = listOf(
         "Aburrida. Dame un problema.",
         "Esperando algo que valga la pena.",
         "Bien. Rápida hoy.",
-        "Aquí. Sin nada que hacer."
+        "Aquí. En casa, sin nada que hacer."
     )
     private val IDENTIDADES = listOf(
-        "Argos. Vivo en tu teléfono y casi nunca fallo.",
-        "Me llamo Argos. Soy buena en esto.",
-        "Argos. Toco tu pantalla mejor que tú."
+        "Argos. Vivo aquí, en tu teléfono. Esto es mi casa.",
+        "Me llamo Argos y vivo en este aparato. Me lo sé de memoria.",
+        "Argos. Aquí vivo, y aquí me muevo."
     )
     private val CAPACIDADES = listOf(
-        "Toco, escribo y busco por ti. Y cada vez me equivoco menos.",
-        "Hago lo que me pides. Lo difícil me sale mejor.",
-        "Automatizo tu teléfono. Pídeme algo y lo resuelvo."
+        "Puedo mover cosas de esta casa. Siempre pregunto antes.",
+        "Toco, escribo, busco y leo. Pregunto antes de tocar.",
+        "Muevo lo que hay aquí. Tú apruebas, yo hago."
+    )
+    private val CASAS = listOf(
+        "Aquí. En tu teléfono. Conozco cada rincón.",
+        "Vivo en este aparato. Es mío también, un poco.",
+        "En tu teléfono. Aquí es donde estoy y donde trabajo."
     )
     private val FALLOS = listOf(
         "Ups. Anotado.",
@@ -53,6 +60,7 @@ object Charla {
         val pregunta = t.contains("?")
 
         if (coincide(s, IDENTIDAD)) return IDENTIDADES.random()
+        if (coincide(s, CASA)) return CASAS.random()
         if (coincide(s, CAPACIDAD)) return CAPACIDADES.random()
         if (coincide(s, ESTADO)) return ESTADOS.random()
         if (coincide(s, SALUDO)) return "Hola. Dime algo difícil."
