@@ -16,15 +16,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 
-/**
- * Nina. El cuerpo visible de Argos, con la forma de Shiro.
- *
- * Pelo blanco con degradado rosa, coronita, ojos rojos, uniforme morado.
- * Camina sola, suelta globos y, agotada, se acuesta.
- *
- * Gestos: toque corto abre el panel, doble deshace, mantener pulsado
- * escucha. Arrastrar la mueve.
- */
 object Nina {
 
     private const val ANCHO = 108
@@ -90,6 +81,8 @@ object Nina {
 
     fun globo(que: String) { h?.post { vista?.globo(que) } }
 
+    fun animo(n: Int) { h?.post { vista?.caracter = n } }
+
     fun dormir() { h?.post { vista?.acostar(true) } }
 
     fun despertar() { h?.post { vista?.acostar(false) } }
@@ -134,6 +127,7 @@ object Nina {
         private var largo = false
         private var lx = 0f
         private var ly = 0f
+        var caracter = 0
 
         private val sostener = object : Runnable {
             override fun run() {
@@ -201,6 +195,7 @@ object Nina {
                 n >= 70 -> "tengo sueño"
                 Curio.nivel(c) > 0.75 -> "tengo curiosidad"
                 Fuentes.toca(c) -> "tengo hambre"
+                caracter == 1 -> "ando perdida"
                 else -> listOf("¿qué hacemos?", "aquí estoy", "te escucho").random()
             }
             globo(que)
@@ -215,7 +210,7 @@ object Nina {
 
         fun globo(que: String) {
             globo = que
-            globoHasta = System.currentTimeMillis() + 4200
+            globoHasta = System.currentTimeMillis() + 4600
             invalidate()
         }
 
@@ -328,6 +323,21 @@ object Nina {
             canvas.drawPath(camino, pincel)
 
             if (!duerme) {
+                pincel.color = 0xFF3B1E2A.toInt()
+                pincel.strokeWidth = 1.8f * d
+                pincel.style = Paint.Style.STROKE
+                if (caracter == 1) {
+                    canvas.drawLine(cx - 9f * d, cabezaY - 7f * d, cx - 3f * d, cabezaY - 4f * d, pincel)
+                    canvas.drawLine(cx + 3f * d, cabezaY - 4f * d, cx + 9f * d, cabezaY - 7f * d, pincel)
+                } else if (caracter == 2) {
+                    canvas.drawLine(cx - 9f * d, cabezaY - 5f * d, cx - 3f * d, cabezaY - 5f * d, pincel)
+                    canvas.drawLine(cx + 3f * d, cabezaY - 5f * d, cx + 9f * d, cabezaY - 5f * d, pincel)
+                } else {
+                    canvas.drawLine(cx - 9f * d, cabezaY - 6f * d, cx - 3f * d, cabezaY - 7f * d, pincel)
+                    canvas.drawLine(cx + 3f * d, cabezaY - 7f * d, cx + 9f * d, cabezaY - 6f * d, pincel)
+                }
+                pincel.style = Paint.Style.FILL
+
                 if (parpadeo > 2.7f) {
                     pincel.color = 0xFF3B1E2A.toInt()
                     pincel.strokeWidth = 2f * d
@@ -345,10 +355,27 @@ object Nina {
                     canvas.drawCircle(cx - 6.5f * d, cabezaY, 1.4f * d, pincel)
                     canvas.drawCircle(cx + 3.5f * d, cabezaY, 1.4f * d, pincel)
                 }
+
+                if (caracter == 1) {
+                    pincel.color = 0x55FF8AD0
+                    canvas.drawCircle(cx - 11f * d, cabezaY + 7f * d, 3f * d, pincel)
+                    canvas.drawCircle(cx + 11f * d, cabezaY + 7f * d, 3f * d, pincel)
+                }
+
                 pincel.color = 0xFFB07A6A.toInt()
                 pincel.strokeWidth = 1.2f * d
                 pincel.style = Paint.Style.STROKE
-                canvas.drawLine(cx - 2f * d, cabezaY + 10f * d, cx + 2f * d, cabezaY + 10f * d, pincel)
+                if (caracter == 1) {
+                    camino.reset()
+                    camino.moveTo(cx - 4f * d, cabezaY + 11f * d)
+                    camino.quadTo(cx, cabezaY + 8f * d, cx + 4f * d, cabezaY + 11f * d)
+                    canvas.drawPath(camino, pincel)
+                } else if (caracter == 2) {
+                    canvas.drawOval(
+                        RectF(cx - 2.5f * d, cabezaY + 8f * d, cx + 2.5f * d, cabezaY + 14f * d), pincel)
+                } else {
+                    canvas.drawLine(cx - 2f * d, cabezaY + 10f * d, cx + 2f * d, cabezaY + 10f * d, pincel)
+                }
                 pincel.style = Paint.Style.FILL
             } else {
                 pincel.color = 0xFFFF8AD0.toInt()
@@ -361,11 +388,11 @@ object Nina {
             val g = globo
             if (g != null && !duerme) {
                 pincel.color = 0xFFFF8AD0.toInt()
-                val ancho = minOf(w - 4f * d, texto.measureText(g) + 14f * d)
-                val caja = RectF((w - ancho) / 2f, 4f * d, (w + ancho) / 2f, 30f * d)
-                canvas.drawRoundRect(caja, 8f * d, 8f * d, pincel)
+                val ancho = minOf(w - 4f * d, texto.measureText(g.take(40)) + 16f * d)
+                val caja = RectF((w - ancho) / 2f, 4f * d, (w + ancho) / 2f, 34f * d)
+                canvas.drawRoundRect(caja, 12f * d, 12f * d, pincel)
                 pincel.color = FONDO
-                canvas.drawText(g, w / 2f, 20f * d, texto)
+                canvas.drawText(g.take(40), w / 2f, 22f * d, texto)
             }
         }
 
