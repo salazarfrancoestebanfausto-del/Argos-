@@ -1,45 +1,50 @@
 package dev.tuyo.argos
 
-import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlin.math.sqrt
 
 /**
- * Lengua. Vocabulario y cadenas de palabras a partir de un texto.
+ * Lengua. Vocabulario, cadenas y frases.
  *
- * Sirve para dos cosas:
- *  - reconocer mejor: saber que una palabra existe y con cuales se junta
- *  - hablar: encadenar palabras del libro para armar una frase
+ * Tres usos:
+ *  - reconocer: saber que palabras existen y con cuales se juntan
+ *  - responder: devolver la frase mas parecida a lo que se dijo
+ *  - hablar: encadenar palabras cuando no hay nada parecido
  *
- * No entiende. Solo asocia.
+ * No entiende. Asocia.
  */
 object Lengua {
 
-    private const val V = 1
-    private const val FUENTE =
-        "https://www.gutenberg.org/cache/epub/29506/pg29506.txt"
-    private const val MAX_PAL = 30000
-    private const val MAX_GRAM = 120000
+    private const val V = 2
+    private const val MAX_CHARS = 700_000
+    private const val MAX_PAL = 40000
+    private const val MAX_GRAM = 200000
+    private const val MAX_FRASE = 12000
+    private const val SCAN = 6000
+
+    private val INGLES = listOf("the", "and", "of", "to", "is", "you", "that")
 
     private class Base(c: Context) :
         SQLiteOpenHelper(c.applicationContext, "lengua.db", null, V) {
 
         override fun onCreate(db: SQLiteDatabase) {
-            db.execSQL(
-                "CREATE TABLE pal (p TEXT PRIMARY KEY, n INTEGER NOT NULL)"
-            )
-            db.execSQL(
-                "CREATE TABLE gram (a TEXT NOT NULL, b TEXT NOT NULL," +
-                    "n INTEGER NOT NULL, PRIMARY KEY (a, b))"
-            )
+            db.execSQL("CREATE TABLE pal (p TEXT PRIMARY KEY, n INTEGER NOT NULL, voz INTEGER NOT NULL DEFAULT 0)")
+            db.execSQL("CREATE TABLE gram (a TEXT NOT NULL, b TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (a, b))")
+            db.execSQL("CREATE TABLE frase (t TEXT NOT NULL, k TEXT NOT NULL)")
             db.execSQL("CREATE INDEX ix_gram_a ON gram(a)")
             db.execSQL("CREATE INDEX ix_pal_n ON pal(n)")
         }
 
-        override fun onUpgrade(db: SQLiteDatabase, o: Int, n: Int) {}
+        override fun onUpgrade(db: SQLiteDatabase, o: Int, n: Int) {
+            db.execSQL("DROP TABLE IF EXISTS pal")
+            db.execSQL("DROP TABLE IF EXISTS gram")
+            db.execSQL("DROP TABLE IF EXISTS frase")
+            onCreate(db)
+        }
     }
 
     @Volatile
@@ -60,50 +65,68 @@ object Lengua {
         return r.getOrDefault(0) > 2000
     }
 
-    /** Descarga el libro, lo limpia y lo aprende. Llamar desde un hilo. */
-    fun nutrir(c: Context, avance: (String) -> Unit): Boolean {
+    /** Descarga una fuente y la aprende. Llamar desde un hilo. */
+    fun nutrir(c: Context, u: String, avance: (String) -> Unit): Boolean {
         avance("descargando")
-        val texto = runCatching { bajar(FUENTE) }.getOrNull() ?: return false
-        val cuerpo = recortar(texto)
+        val texto = runCatching { bajar(u) }.getOrNull() ?: return false
+        return aprende(c, texto, avance)
+    }
+
+    /** Aprende de un texto ya en memoria. */
+    fun aprende(c: Context, texto: String, avance: (String) -> Unit): Boolean {
+        val cuerpo = recortar(texto).take(MAX_CHARS)
         if (cuerpo.length < 20000) return false
+        if (esIngles(cuerpo)) return false
         avance("leyendo")
-        val palabras = palabras(cuerpo)
-        if (palabras.size < 5000) return false
+
+        val ps = palabras(cuerpo)
+        if (ps.size < 3000) return false
         avance("aprendiendo")
+
+        val conteo = HashMap<String, Int>(8192)
+        val pares = HashMap<String, Int>(32768)
+        for (i in ps.indices) {
+            val p = ps[i]
+            conteo[p] = (conteo[p] ?: 0) + 1
+            if (i > 0) {
+                val k = ps[i - 1] + "\u0000" + p
+                pares[k] = (pares[k] ?: 0) + 1
+            }
+        }
+
         val d = db(c)
         d.beginTransaction()
         try {
-            d.delete("pal", null, null)
-            d.delete("gram", null, null)
-            val conteo = HashMap<String, Int>(4096)
-            val pares = HashMap<String, Int>(16384)
-            for (i in palabras.indices) {
-                val p = palabras[i]
-                conteo[p] = (conteo[p] ?: 0) + 1
-                if (i > 0) {
-                    val k = palabras[i - 1] + "\u0000" + p
-                    pares[k] = (pares[k] ?: 0) + 1
-                }
-            }
-            val cv = ContentValues()
+            val st = d.compileStatement("INSERT OR REPLACE INTO pal(p,n,voz) VALUES(?,?,0)")
             for ((p, n) in conteo.entries.sortedByDescending { it.value }.take(MAX_PAL)) {
-                cv.clear()
-                cv.put("p", p)
-                cv.put("n", n)
-                d.insertWithOnConflict("pal", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+                st.bindString(1, p)
+                st.bindLong(2, n.toLong())
+                st.executeInsert()
             }
+            st.close()
+
+            val sg = d.compileStatement("INSERT OR REPLACE INTO gram(a,b,n) VALUES(?,?,?)")
             for ((k, n) in pares.entries.sortedByDescending { it.value }.take(MAX_GRAM)) {
                 val i = k.indexOf('\u0000')
-                cv.clear()
-                cv.put("a", k.substring(0, i))
-                cv.put("b", k.substring(i + 1))
-                cv.put("n", n)
-                d.insertWithOnConflict("gram", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+                sg.bindString(1, k.substring(0, i))
+                sg.bindString(2, k.substring(i + 1))
+                sg.bindLong(3, n.toLong())
+                sg.executeInsert()
             }
+            sg.close()
+
+            val sf = d.compileStatement("INSERT INTO frase(t,k) VALUES(?,?)")
+            for (f in frases(cuerpo).take(MAX_FRASE)) {
+                sf.bindString(1, f)
+                sf.bindString(2, tokens(f).joinToString(" "))
+                sf.executeInsert()
+            }
+            sf.close()
             d.setTransactionSuccessful()
         } finally {
             d.endTransaction()
         }
+        poda(c)
         avance("listo")
         return true
     }
@@ -111,7 +134,7 @@ object Lengua {
     private fun bajar(u: String): String {
         val cn = URL(u).openConnection() as HttpURLConnection
         cn.connectTimeout = 20000
-        cn.readTimeout = 30000
+        cn.readTimeout = 40000
         cn.setRequestProperty("User-Agent", "Argos/1 (Android)")
         return try {
             cn.inputStream.bufferedReader().use { it.readText() }
@@ -123,60 +146,88 @@ object Lengua {
     private fun recortar(t: String): String {
         val a = t.indexOf("START OF THE PROJECT GUTENBERG")
         val b = t.indexOf("END OF THE PROJECT GUTENBERG")
-        return when {
-            a >= 0 && b > a -> t.substring(a, b)
-            else -> t
-        }
+        return if (a >= 0 && b > a) t.substring(a, b) else t
+    }
+
+    private fun esIngles(t: String): Boolean {
+        val s = t.lowercase()
+        val ing = INGLES.sumOf { i -> Regex("\\b$i\\b").findAll(s).count() }
+        val esp = Regex("\\b(de|la|que|el|los|las)\\b").findAll(s).count()
+        return ing > esp / 2
     }
 
     private fun palabras(t: String): List<String> =
-        t.lowercase()
-            .replace(Regex("[^a-zñáéíóúü]+"), " ")
-            .split(" ")
+        t.lowercase().replace(Regex("[^a-zñáéíóúü]+"), " ").split(" ")
             .filter { it.length > 1 }
+
+    private fun tokens(t: String): List<String> =
+        t.lowercase().replace(Regex("[^a-zñáéíóúü ]+"), " ").split(" ")
+            .filter { it.length > 2 }.distinct()
+
+    private fun frases(t: String): List<String> =
+        t.split(Regex("[.!?¡¿\\n]+"))
+            .map { it.replace(Regex("\\s+"), " ").trim() }
+            .filter { f -> f.split(" ").size in 3..18 }
+
+    /** Aprende de lo que dice el dueno. Las palabras sueltas necesitan repetirse. */
+    fun absorbe(c: Context, texto: String) {
+        val ps = palabras(texto.lowercase())
+            .filter { it.length > 2 && it != "argos" }
+            .distinct()
+        if (ps.isEmpty()) return
+        runCatching {
+            val d = db(c)
+            d.beginTransaction()
+            try {
+                val ins = d.compileStatement("INSERT OR IGNORE INTO pal(p,n,voz) VALUES(?,0,0)")
+                val upd = d.compileStatement("UPDATE pal SET voz = voz + 1 WHERE p = ?")
+                for (p in ps) {
+                    ins.bindString(1, p)
+                    ins.executeInsert()
+                    upd.bindString(1, p)
+                    upd.executeUpdateDelete()
+                }
+                ins.close()
+                upd.close()
+                d.setTransactionSuccessful()
+            } finally {
+                d.endTransaction()
+            }
+        }
+    }
 
     fun conocida(c: Context, p: String): Boolean {
         val r = runCatching {
-            db(c).rawQuery(
-                "SELECT n FROM pal WHERE p = ?", arrayOf(p)
-            ).use { q -> if (q.moveToNext()) q.getInt(0) else 0 }
-        }
-        return r.getOrDefault(0) > 0
+            db(c).rawQuery("SELECT n, voz FROM pal WHERE p = ?", arrayOf(p))
+                .use { q -> if (q.moveToNext()) q.getInt(0) to q.getInt(1) else 0 to 0 }
+        }.getOrDefault(0 to 0)
+        return r.first > 0 && (r.second == 0 || r.second >= 2)
     }
 
-    /**
-     * Palabra conocida mas parecida, por distancia de edicion.
-     * Devuelve la misma palabra si ya existe, o null si no hay nada cerca.
-     */
-    fun parecida(c: Context, p: String): String? {
-        if (p.length < 3) return null
-        if (conocida(c, p)) return p
+    /** Frase del libro mas parecida a lo dicho. null si no hay nada cerca. */
+    fun parecida(c: Context, consulta: String): String? {
+        val q = tokens(consulta).filter { it.length > 3 }
+        if (q.isEmpty()) return null
         val r = runCatching {
-            db(c).rawQuery(
-                "SELECT p, n FROM pal WHERE length(p) BETWEEN ? AND ? AND n > 2 " +
-                    "ORDER BY n DESC LIMIT 400",
-                arrayOf((p.length - 1).toString(), (p.length + 1).toString())
-            ).use { q ->
-                val l = ArrayList<String>()
-                while (q.moveToNext()) l.add(q.getString(0))
-                l
+            db(c).rawQuery("SELECT t, k FROM frase LIMIT $SCAN", null).use { cur ->
+                var mejor: String? = null
+                var mejorP = 0.0
+                while (cur.moveToNext()) {
+                    val k = cur.getString(1)
+                    if (k.isBlank()) continue
+                    val ks = k.split(" ")
+                    var cruce = 0
+                    for (w in q) if (ks.contains(w)) cruce++
+                    if (cruce < 2) continue
+                    val p = cruce / sqrt(ks.size.toDouble())
+                    if (p > mejorP) { mejorP = p; mejor = cur.getString(0) }
+                }
+                mejor
             }
-        }.getOrDefault(emptyList())
-        return r.firstOrNull { distancia(it, p) <= 2 }
-    }
-
-    private fun distancia(a: String, b: String): Int {
-        val m = Array(a.length + 1) { IntArray(b.length + 1) }
-        for (i in 0..a.length) m[i][0] = i
-        for (j in 0..b.length) m[0][j] = j
-        for (i in 1..a.length) for (j in 1..b.length) {
-            val costo = if (a[i - 1] == b[j - 1]) 0 else 1
-            m[i][j] = minOf(m[i - 1][j] + 1, m[i][j - 1] + 1, m[i - 1][j - 1] + costo)
         }
-        return m[a.length][b.length]
+        return r.getOrNull()
     }
 
-    /** Arma una frase encadenando palabras del libro. */
     fun frase(c: Context, semilla: String?, largo: Int = 12): String {
         val d = db(c)
         val inicio = semilla?.lowercase()?.takeIf { conocida(c, it) } ?: runCatching {
@@ -190,14 +241,12 @@ object Lengua {
         var actual = inicio
         for (i in 1 until largo) {
             val sig = runCatching {
-                d.rawQuery(
-                    "SELECT b FROM gram WHERE a = ? ORDER BY n DESC LIMIT 6",
-                    arrayOf(actual)
-                ).use { q ->
-                    val l = ArrayList<String>()
-                    while (q.moveToNext()) l.add(q.getString(0))
-                    if (l.isEmpty()) null else l.random()
-                }
+                d.rawQuery("SELECT b FROM gram WHERE a = ? ORDER BY n DESC LIMIT 6", arrayOf(actual))
+                    .use { q ->
+                        val l = ArrayList<String>()
+                        while (q.moveToNext()) l.add(q.getString(0))
+                        if (l.isEmpty()) null else l.random()
+                    }
             }.getOrNull() ?: break
             salida.append(' ').append(sig)
             actual = sig
@@ -205,10 +254,21 @@ object Lengua {
         return salida.append('.').toString()
     }
 
+    /** Recorta las tablas al tamano maximo, tirando lo menos frecuente. */
+    private fun poda(c: Context) {
+        runCatching {
+            val d = db(c)
+            d.execSQL("DELETE FROM pal WHERE p NOT IN (SELECT p FROM pal ORDER BY n DESC LIMIT $MAX_PAL)")
+            d.execSQL("DELETE FROM gram WHERE a NOT IN (SELECT a FROM gram GROUP BY a ORDER BY SUM(n) DESC LIMIT $MAX_GRAM)")
+            d.execSQL("DELETE FROM frase WHERE rowid NOT IN (SELECT rowid FROM frase LIMIT $MAX_FRASE)")
+        }
+    }
+
     fun olvidar(c: Context) {
         runCatching {
             db(c).delete("pal", null, null)
             db(c).delete("gram", null, null)
+            db(c).delete("frase", null, null)
         }
     }
 }
