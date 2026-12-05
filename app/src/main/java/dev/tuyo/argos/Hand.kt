@@ -27,7 +27,12 @@ class Hand : AccessibilityService() {
     var alTocar: (() -> Unit)? = null
     var ultimoToque = 0L
 
-    override fun onServiceConnected() { inst = this }
+    override fun onServiceConnected() {
+        inst = this
+        Nutricion.siToca(this) { }
+        Preguntas.siToca(this)
+    }
+
     override fun onDestroy() { inst = null; super.onDestroy() }
 
     fun fg(): String? = rootInActiveWindow?.packageName?.toString()
