@@ -65,6 +65,29 @@ class Hand : AccessibilityService() {
         return true
     }
 
+    /** Toca por texto del nodo. Mas fiable que la coordenada. */
+    fun tocarTexto(buscado: String): Boolean {
+        val raiz = rootInActiveWindow ?: return false
+        val cola = ArrayDeque<AccessibilityNodeInfo>()
+        cola.add(raiz)
+        var vistos = 0
+        val b = buscado.lowercase().trim()
+        if (b.isBlank()) return false
+        while (cola.isNotEmpty() && vistos < 150) {
+            val n = cola.removeFirst() ?: continue
+            vistos++
+            val t = (n.text ?: n.contentDescription)?.toString()?.lowercase()?.trim()
+            if (!t.isNullOrBlank() && (t == b || t.contains(b) || b.contains(t))) {
+                if (n.isClickable && n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+                val p = n.parent
+                if (p != null && p.isClickable &&
+                    p.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+            }
+            for (i in 0 until n.childCount) n.getChild(i)?.let { cola.add(it) }
+        }
+        return false
+    }
+
     fun back() = performGlobalAction(GLOBAL_ACTION_BACK)
 
     fun pantalla(): String {
