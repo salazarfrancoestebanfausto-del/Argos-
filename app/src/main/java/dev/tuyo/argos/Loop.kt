@@ -61,7 +61,7 @@ object Loop {
     private fun vozOrden(c: Context, t: String): Boolean {
         val s = t.lowercase().trim()
 
-        val duda = Charla.escucha(c, s)
+        val duda = Charla.responde(c, s)
         if (duda != null) {
             Decir.say(c, duda)
             return true
