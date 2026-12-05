@@ -10,12 +10,8 @@ import kotlin.math.sqrt
 /**
  * Lengua. Vocabulario, cadenas y frases.
  *
- * Tres usos:
- *  - reconocer: saber que palabras existen y con cuales se juntan
- *  - responder: devolver la frase mas parecida a lo que se dijo
- *  - hablar: encadenar palabras cuando no hay nada parecido
- *
- * No entiende. Asocia.
+ * Aprende de libros, de enciclopedia y de lo que dice el dueno.
+ * Sirve para reconocer, para responder y para hablar.
  */
 object Lengua {
 
@@ -65,14 +61,12 @@ object Lengua {
         return r.getOrDefault(0) > 2000
     }
 
-    /** Descarga una fuente y la aprende. Llamar desde un hilo. */
     fun nutrir(c: Context, u: String, avance: (String) -> Unit): Boolean {
         avance("descargando")
         val texto = runCatching { bajar(u) }.getOrNull() ?: return false
         return aprende(c, texto, avance)
     }
 
-    /** Aprende de un texto ya en memoria. */
     fun aprende(c: Context, texto: String, avance: (String) -> Unit): Boolean {
         val cuerpo = recortar(texto).take(MAX_CHARS)
         if (cuerpo.length < 20000) return false
@@ -83,6 +77,7 @@ object Lengua {
         if (ps.size < 3000) return false
         avance("aprendiendo")
 
+        val d = db(c)
         val conteo = HashMap<String, Int>(8192)
         val pares = HashMap<String, Int>(32768)
         for (i in ps.indices) {
@@ -94,7 +89,6 @@ object Lengua {
             }
         }
 
-        val d = db(c)
         d.beginTransaction()
         try {
             val st = d.compileStatement("INSERT OR REPLACE INTO pal(p,n,voz) VALUES(?,?,0)")
@@ -129,6 +123,47 @@ object Lengua {
         poda(c)
         avance("listo")
         return true
+    }
+
+    /** Aprende un texto corto, como un resumen de enciclopedia. */
+    fun mete(c: Context, texto: String) {
+        val ps = palabras(texto).filter { it.length > 2 }
+        if (ps.size < 6) return
+        runCatching {
+            val d = db(c)
+            d.beginTransaction()
+            try {
+                val st = d.compileStatement(
+                    "INSERT INTO pal(p,n,voz) VALUES(?,1,0) " +
+                        "ON CONFLICT(p) DO UPDATE SET n = n + 1")
+                for (p in ps.distinct()) {
+                    st.bindString(1, p)
+                    st.executeInsert()
+                }
+                st.close()
+
+                val sg = d.compileStatement(
+                    "INSERT INTO gram(a,b,n) VALUES(?,?,1) " +
+                        "ON CONFLICT(a,b) DO UPDATE SET n = n + 1")
+                for (i in 1 until ps.size) {
+                    sg.bindString(1, ps[i - 1])
+                    sg.bindString(2, ps[i])
+                    sg.executeInsert()
+                }
+                sg.close()
+
+                val sf = d.compileStatement("INSERT INTO frase(t,k) VALUES(?,?)")
+                for (f in frases(texto).take(6)) {
+                    sf.bindString(1, f)
+                    sf.bindString(2, tokens(f).joinToString(" "))
+                    sf.executeInsert()
+                }
+                sf.close()
+                d.setTransactionSuccessful()
+            } finally {
+                d.endTransaction()
+            }
+        }
     }
 
     private fun bajar(u: String): String {
@@ -169,7 +204,6 @@ object Lengua {
             .map { it.replace(Regex("\\s+"), " ").trim() }
             .filter { f -> f.split(" ").size in 3..18 }
 
-    /** Aprende de lo que dice el dueno. Las palabras sueltas necesitan repetirse. */
     fun absorbe(c: Context, texto: String) {
         val ps = palabras(texto.lowercase())
             .filter { it.length > 2 && it != "argos" }
@@ -204,7 +238,6 @@ object Lengua {
         return r.first > 0 && (r.second == 0 || r.second >= 2)
     }
 
-    /** Frase del libro mas parecida a lo dicho. null si no hay nada cerca. */
     fun parecida(c: Context, consulta: String): String? {
         val q = tokens(consulta).filter { it.length > 3 }
         if (q.isEmpty()) return null
@@ -254,7 +287,6 @@ object Lengua {
         return salida.append('.').toString()
     }
 
-    /** Recorta las tablas al tamano maximo, tirando lo menos frecuente. */
     private fun poda(c: Context) {
         runCatching {
             val d = db(c)
