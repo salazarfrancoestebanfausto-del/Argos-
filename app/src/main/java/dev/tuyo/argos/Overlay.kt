@@ -27,14 +27,12 @@ import android.widget.TextView
 class Overlay : Service() {
     companion object { var vivo = false }
     private lateinit var wm: WindowManager
-    private var boton: View? = null
+    private var puesto = false
     private var panel: View? = null
     private var aviso: View? = null
     private val h = Handler(Looper.getMainLooper())
     private var escuchando = false
-    private var hold = false
     private var conv = false
-    private var toques = 0
 
     private val ear by lazy {
         Ear(this).apply {
@@ -68,9 +66,9 @@ class Overlay : Service() {
         Mouth.activo = getSharedPreferences("cfg", 0).getBoolean("voz", true)
         Mouth.init(this)
         Animo.arrancar(this)
-        if (boton == null) {
+        if (!puesto) {
             wm = getSystemService(WindowManager::class.java)
-            ponerBoton()
+            puesto = true
             Thread { Opener.build(this); Refuge.restaurar(this) }.start()
             runCatching {
                 val info = JobInfo.Builder(7, ComponentName(this, Destilar::class.java))
@@ -78,6 +76,7 @@ class Overlay : Service() {
                 getSystemService(JobScheduler::class.java).schedule(info)
             }
         }
+        ponerNina()
         return START_STICKY
     }
 
@@ -97,56 +96,11 @@ class Overlay : Service() {
             .setOngoing(true).addAction(ordenar).addAction(captura).build()
     }
 
-    private fun ponerBoton() {
-        val d = resources.displayMetrics.density
-        val t = (58 * d).toInt()
-        val v = Eye(this)
-        val lp = WindowManager.LayoutParams(t, t,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT)
-        lp.gravity = Gravity.TOP or Gravity.START
-        lp.x = 900
-        lp.y = 1400
-        var sx = 0f
-        var sy = 0f
-        var ox = 0
-        var oy = 0
-        var movio = false
-        v.setOnTouchListener { _, e ->
-            val p = v.layoutParams as WindowManager.LayoutParams
-            if (e.actionMasked == MotionEvent.ACTION_DOWN) {
-                sx = e.rawX; sy = e.rawY; ox = p.x; oy = p.y; movio = false; hold = true
-                h.postDelayed({ if (hold && !movio) { hold = false; hablar() } }, 450)
-            }
-            if (e.actionMasked == MotionEvent.ACTION_MOVE) {
-                if (Math.abs(e.rawX - sx) + Math.abs(e.rawY - sy) > 12) movio = true
-                p.x = ox + (e.rawX - sx).toInt()
-                p.y = oy + (e.rawY - sy).toInt()
-                wm.updateViewLayout(v, p)
-            }
-            if (e.actionMasked == MotionEvent.ACTION_UP) {
-                h.removeCallbacksAndMessages(null)
-                if (escuchando) {
-                    ear.parar()
-                } else if (!movio && hold) {
-                    hold = false
-                    toques++
-                    h.postDelayed({
-                        if (toques == 1) abrirPanel()
-                        else { Loop.retroceder(); barra("deshecho") }
-                        toques = 0
-                    }, 260)
-                }
-            }
-            if (e.actionMasked == MotionEvent.ACTION_CANCEL) {
-                hold = false; escuchando = false; ear.cancelar()
-                h.removeCallbacksAndMessages(null)
-            }
-            true
-        }
-        wm.addView(v, lp)
-        boton = v
+    private fun ponerNina() {
+        Nina.alTocar = { abrirPanel() }
+        Nina.alDoble = { Loop.retroceder(); barra("deshecho") }
+        Nina.alMantener = { hablar() }
+        Nina.encender(this)
     }
 
     private fun hablar() {
@@ -379,6 +333,7 @@ class Overlay : Service() {
 
     override fun onDestroy() {
         vivo = false
+        Nina.apagar()
         super.onDestroy()
     }
 
