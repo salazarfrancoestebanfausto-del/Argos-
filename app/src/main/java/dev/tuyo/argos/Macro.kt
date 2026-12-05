@@ -12,8 +12,8 @@ import java.util.concurrent.TimeUnit
 /**
  * Macros. Secuencias que salieron bien y se repiten sin adivinar.
  *
- * Cada macro guarda pasos por texto de nodo, no por coordenada.
- * Lleva aciertos y fallos; la que falla se tira.
+ * Guarda toques y textos, por nodo. Exige coincidencia fuerte para
+ * dispararse: dos palabras, o una larga.
  */
 object Macro {
 
@@ -73,7 +73,7 @@ object Macro {
         val r = runCatching {
             db(c).rawQuery(
                 "SELECT id, pasos, meta, bien, mal FROM m WHERE pkg = ? " +
-                    "AND bien >= mal ORDER BY bien DESC, ts DESC LIMIT 8",
+                    "AND bien >= mal ORDER BY bien DESC, ts DESC LIMIT 10",
                 arrayOf(pkg)
             ).use { q ->
                 var mejor: M? = null
@@ -81,12 +81,14 @@ object Macro {
                 while (q.moveToNext()) {
                     val suyas = q.getString(2).split(" ")
                     val cruce = meta.count { suyas.contains(it) }
+                    val fuerte = meta.count { it.length >= 6 && suyas.contains(it) }
+                    if (cruce < 2 && fuerte < 1) continue
                     if (cruce > mejorP) {
                         mejorP = cruce
                         mejor = M(q.getLong(0), q.getString(1).split("\n"), q.getInt(3), q.getInt(4))
                     }
                 }
-                if (mejorP >= 1) mejor else null
+                mejor
             }
         }
         return r.getOrNull()
@@ -115,11 +117,11 @@ object Macro {
             val p = m.pasos[i].split("|")
             if (p.size < 2) continue
             val tipo = p[0]
-            val objetivo = p[1]
-            if (tipo != "tap" || objetivo.isBlank()) continue
+            val dato = p[1]
+            if (dato.isBlank()) continue
 
             if (pedir) {
-                val a = Action("tap", 0, 0, objetivo, hand.fg() ?: "")
+                val a = Action(tipo, 0, 0, dato, hand.fg() ?: "")
                 val latch = CountDownLatch(1)
                 var ok = false
                 Handler(Looper.getMainLooper()).post {
@@ -128,9 +130,18 @@ object Macro {
                 if (!latch.await(14, TimeUnit.SECONDS) || !ok) return -2
             }
 
+            if (tipo == "type") {
+                val antes = hand.pantalla()
+                hand.type(dato)
+                Thread.sleep(500)
+                if (hand.pantalla() == antes) return i
+                continue
+            }
+            if (tipo != "tap") continue
+
             val antes = hand.pantalla()
             val previo = hand.ultimoToque
-            if (!hand.tocarTexto(objetivo)) return i
+            if (!hand.tocarTexto(dato)) return i
 
             var hubo = false
             val fin = System.currentTimeMillis() + 2000
