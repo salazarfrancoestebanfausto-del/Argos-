@@ -13,7 +13,7 @@ import java.util.concurrent.TimeUnit
  * Corteza prefrontal y cuerpo calloso.
  *
  * Toca por nodo cuando puede. Aprende del resultado. Detecta sus fallas
- * y las dice. Toma tareas de la cola sola si esta libre.
+ * y las dice. Si esta libre, la Vida la pone a hacer algo.
  */
 object Loop {
 
@@ -72,6 +72,20 @@ object Loop {
         if (s == "pendientes" || s == "que tienes") {
             val n = Tareas.pendientes(c)
             Decir.say(c, if (n == 0) "Nada pendiente." else "$n pendientes.")
+            return true
+        }
+        if (s.startsWith("navega ") || s.startsWith("busca en el navegador ")) {
+            val que = s.substringAfter(" ").substringAfter("navegador ").trim()
+            if (que.isNotEmpty()) {
+                Decir.say(c, "Voy a mirar " + que + ".")
+                if (Navegar.abrir(c, que)) {
+                    Thread {
+                        Thread.sleep(5000)
+                        val r = Navegar.leer(c)
+                        if (r != null) Decir.say(c, r)
+                    }.start()
+                }
+            }
             return true
         }
         if (s == "duerme" || s == "a dormir" || s == "descansa" || s == "duérmete") {
@@ -314,7 +328,7 @@ object Loop {
                 corriendo = false
                 Castigo.ocultar()
                 h.post { alTerminar?.invoke() }
-                h.postDelayed({ Tareas.siToca(c) }, 12000)
+                h.postDelayed({ Vida.siToca(c) }, 12000)
             }
         }.start()
     }
