@@ -495,4 +495,16 @@ object Nina {
                             if (corto) {
                                 toques++
                                 postDelayed({
-                                    if (
+                                    if (toques == 1) alTocar?.invoke() else alDoble?.invoke()
+                                    toques = 0
+                                }, 260)
+                            }
+                        }
+                    }
+                }
+                MotionEvent.ACTION_CANCEL -> removeCallbacks(sostener)
+            }
+            return true
+        }
+    }
+}
