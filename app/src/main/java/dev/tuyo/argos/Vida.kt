@@ -6,7 +6,8 @@ import android.os.Looper
 
 /**
  * Vida. Cuando esta libre no se queda quieta: hace algo pequeno.
- * Tareas pendientes, leer, curiosear o preguntar. Nunca si esta agotada.
+ *
+ * Lo que toca el telefono gasta presupuesto. Leer y curiosear no gastan.
  */
 object Vida {
 
@@ -25,6 +26,11 @@ object Vida {
 
             val t = Tareas.siguiente(c)
             if (t != null) {
+                if (!Limite.puede(c)) {
+                    Nina.globo("ya hice mucho hoy")
+                    return@postDelayed
+                }
+                Limite.anota(c)
                 Nina.globo("tengo algo pendiente")
                 Loop.lanzar(c, t.second, null) { Tareas.hecha(c, t.first) }
                 return@postDelayed
@@ -44,15 +50,13 @@ object Vida {
 
             val tema = Navegar.tema()
             Nina.globo("voy a mirar " + tema)
-            if (Navegar.abrir(c, tema)) {
-                Handler(Looper.getMainLooper()).postDelayed({
-                    val r = Navegar.leer(c)
-                    if (r != null) {
-                        Nina.globo("encontré esto")
-                        Decir.say(c, r)
-                    }
-                }, 4500)
-            }
+            Thread {
+                val r = Navegar.navegar(c, tema)
+                if (r != null) {
+                    Nina.globo("encontré esto")
+                    Decir.say(c, r)
+                }
+            }.start()
         }, 3000)
     }
 }
