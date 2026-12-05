@@ -4,7 +4,7 @@ import android.content.Context
 
 /**
  * Boca. Registro de genio: corto, seco, seguro. Vive en el telefono.
- * Si no sabe, pregunta una vez y guarda lo que le expliques.
+ * Si no sabe, busca en la red. Si no hay, pregunta una vez y guarda.
  */
 object Charla {
 
@@ -22,6 +22,11 @@ object Charla {
         "para que sirves", "en que me ayudas")
     private val CASA = listOf("donde vives", "donde estas", "de donde eres",
         "que es este lugar")
+    private val PREGUNTAS = listOf("que es", "que son", "quien es", "quien fue",
+        "como se", "como funciona", "cuando", "donde queda", "por que",
+        "cuanto", "que significa", "que sabes de", "hablame de")
+    private val ORDENES = listOf("abre", "busca", "apunta", "navega", "presupuesto",
+        "duerme", "despierta", "cállate", "habla", "pon", "escribe", "olvida")
 
     private val ESTADOS = listOf(
         "Aburrida. Dame un problema.",
@@ -72,19 +77,22 @@ object Charla {
         val cola = cola(c, s)
         if (cola != null) return cola
 
-        if (!corto && !pregunta) return null
+        val busca = pregunta || PREGUNTAS.any { s.startsWith(it) }
+        if (!corto && !busca) return null
+
         Duda.apunta(c, s)
         return "No sé. Explícame."
     }
 
     fun fallo(): String = FALLOS.random()
 
-    /** Lo que el dueno dice despues de un "no se" es la respuesta. */
+    /** Lo que digas despues de un "no se" es la respuesta, si no es una orden. */
     fun escucha(c: Context, t: String): String? {
         val preg = Duda.pendiente(c) ?: return null
         val s = limpiar(t)
         if (s.isBlank()) return null
-        if (s.split(" ").size < 2) return null
+        if (s.split(" ").size < 3) return null
+        if (ORDENES.any { s == it || s.startsWith(it + " ") }) return null
 
         Duda.guarda(c, preg, s, "dueño")
         Lengua.mete(c, s)
