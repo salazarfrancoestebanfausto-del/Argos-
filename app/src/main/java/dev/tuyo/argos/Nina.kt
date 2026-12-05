@@ -3,10 +3,12 @@ package dev.tuyo.argos
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RectF
+import android.graphics.Shader
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
@@ -15,19 +17,18 @@ import android.view.View
 import android.view.WindowManager
 
 /**
- * Nina. El cuerpo visible de Argos.
+ * Nina. El cuerpo visible de Argos, con la forma de Shiro.
  *
- * Silueta dibujada con codigo: coleta, vestido, parpadeo, vaiven.
- * Camina sola, suelta globos con lo que siente y, agotada, se acuesta.
+ * Pelo blanco con degradado rosa, coronita, ojos rojos, uniforme morado.
+ * Camina sola, suelta globos y, agotada, se acuesta.
  *
  * Gestos: toque corto abre el panel, doble deshace, mantener pulsado
  * escucha. Arrastrar la mueve.
  */
 object Nina {
 
-    private const val ANCHO = 92
-    private const val ALTO = 128
-    private const val CYAN = 0xFF22D3EE.toInt()
+    private const val ANCHO = 108
+    private const val ALTO = 156
     private const val FONDO = 0xFF0E1216.toInt()
 
     var alTocar: (() -> Unit)? = null
@@ -93,7 +94,6 @@ object Nina {
 
     fun despertar() { h?.post { vista?.acostar(false) } }
 
-    /** Cada tarea la cansa. Pasado el umbral se acuesta sola. */
     fun trabajo(c: Context) {
         val p = c.getSharedPreferences("nina", 0)
         val n = p.getInt("cansancio", 0) + 12
@@ -112,7 +112,8 @@ object Nina {
 
         private val pincel = Paint(Paint.ANTI_ALIAS_FLAG)
         private val texto = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val cuerpo = Path()
+        private val pelo = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val camino = Path()
         private val d = c.resources.displayMetrics.density
 
         private var fase = 0f
@@ -228,64 +229,138 @@ object Nina {
         override fun onDraw(canvas: Canvas) {
             val w = width.toFloat()
             val hh = height.toFloat()
-            val base = hh - 6f * d
+            val base = hh - 8f * d
 
             canvas.save()
             if (duerme) canvas.rotate(-72f, w / 2f, base)
 
-            cuerpo.reset()
             val cx = w / 2f
-            val cabezaY = base - 78f * d
-            val r = 13f * d
+            val cabezaY = base - 92f * d
+            val r = 17f * d
+            val vaiven = kotlin.math.sin(fase) * 3f * d
+
+            pelo.shader = LinearGradient(
+                0f, cabezaY - 30f * d, 0f, base,
+                intArrayOf(0xFFF8F8FD.toInt(), 0xFFFFC6EA.toInt(), 0xFFFF8AD0.toInt()),
+                floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
 
             pincel.style = Paint.Style.FILL
-            pincel.color = CYAN
 
-            canvas.drawCircle(cx, cabezaY, r, pincel)
-            canvas.drawCircle(cx - r * 1.15f, cabezaY + r * 0.5f, r * 0.42f, pincel)
-            canvas.drawCircle(cx + r * 1.15f, cabezaY + r * 0.5f, r * 0.42f, pincel)
+            camino.reset()
+            camino.addOval(
+                RectF(cx - r * 1.7f, cabezaY - r * 1.2f, cx + r * 1.7f, base - 6f * d),
+                Path.Direction.CW)
+            canvas.drawPath(camino, pelo)
 
-            cuerpo.moveTo(cx - r * 0.9f, cabezaY + r)
-            cuerpo.lineTo(cx + r * 0.9f, cabezaY + r)
-            cuerpo.lineTo(cx + r * 1.5f, base - 30f * d)
-            cuerpo.lineTo(cx - r * 1.5f, base - 30f * d)
-            cuerpo.close()
-            canvas.drawPath(cuerpo, pincel)
+            camino.reset()
+            camino.moveTo(cx - r * 1.5f, cabezaY)
+            camino.quadTo(cx - r * 3.2f + vaiven, cabezaY + 40f * d, cx - r * 2.2f, base - 4f * d)
+            camino.lineTo(cx - r * 0.9f, base - 12f * d)
+            camino.close()
+            canvas.drawPath(camino, pelo)
 
-            pincel.strokeWidth = 3f * d
+            camino.reset()
+            camino.moveTo(cx + r * 1.5f, cabezaY)
+            camino.quadTo(cx + r * 3.2f - vaiven, cabezaY + 40f * d, cx + r * 2.2f, base - 4f * d)
+            camino.lineTo(cx + r * 0.9f, base - 12f * d)
+            camino.close()
+            canvas.drawPath(camino, pelo)
+
+            pincel.color = 0xFF241E33.toInt()
+            pincel.strokeWidth = 5f * d
             pincel.style = Paint.Style.STROKE
-            val vaiven = if (caminando) kotlin.math.sin(fase * 2f) * 5f * d else 0f
-            canvas.drawLine(cx - r * 1.4f, cabezaY + r * 1.2f, cx - r * 2f + vaiven, base - 42f * d, pincel)
-            canvas.drawLine(cx + r * 1.4f, cabezaY + r * 1.2f, cx + r * 2f - vaiven, base - 42f * d, pincel)
-            canvas.drawLine(cx - 6f * d, base - 30f * d, cx - 8f * d + vaiven, base, pincel)
-            canvas.drawLine(cx + 6f * d, base - 30f * d, cx + 8f * d - vaiven, base, pincel)
+            canvas.drawLine(cx - 7f * d, base - 34f * d, cx - 9f * d + vaiven, base, pincel)
+            canvas.drawLine(cx + 7f * d, base - 34f * d, cx + 9f * d - vaiven, base, pincel)
             pincel.style = Paint.Style.FILL
+
+            pincel.color = 0xFF5B3E7A.toInt()
+            camino.reset()
+            camino.moveTo(cx - 10f * d, base - 44f * d)
+            camino.lineTo(cx + 10f * d, base - 44f * d)
+            camino.lineTo(cx + 18f * d, base - 26f * d)
+            camino.lineTo(cx - 18f * d, base - 26f * d)
+            camino.close()
+            canvas.drawPath(camino, pincel)
+
+            pincel.color = 0xFF3E2E5C.toInt()
+            camino.reset()
+            camino.moveTo(cx - 11f * d, base - 68f * d)
+            camino.lineTo(cx + 11f * d, base - 68f * d)
+            camino.lineTo(cx + 12f * d, base - 44f * d)
+            camino.lineTo(cx - 12f * d, base - 44f * d)
+            camino.close()
+            canvas.drawPath(camino, pincel)
+
+            pincel.color = 0xFFF2C94C.toInt()
+            camino.reset()
+            camino.moveTo(cx, base - 58f * d)
+            camino.lineTo(cx - 6f * d, base - 64f * d)
+            camino.lineTo(cx - 4f * d, base - 52f * d)
+            camino.close()
+            camino.moveTo(cx, base - 58f * d)
+            camino.lineTo(cx + 6f * d, base - 64f * d)
+            camino.lineTo(cx + 4f * d, base - 52f * d)
+            camino.close()
+            canvas.drawPath(camino, pincel)
+
+            pincel.color = 0xFFFBE3D6.toInt()
+            canvas.drawCircle(cx, cabezaY, r, pincel)
+
+            pincel.color = 0xFFF8F8FD.toInt()
+            camino.reset()
+            camino.addArc(
+                RectF(cx - r * 1.1f, cabezaY - r * 1.3f, cx + r * 1.1f, cabezaY + r * 0.5f),
+                180f, 180f)
+            camino.close()
+            canvas.drawPath(camino, pelo)
+
+            pincel.color = 0xFFF2C94C.toInt()
+            camino.reset()
+            val cw = r * 1.5f
+            val cy = cabezaY - r * 1.1f
+            camino.moveTo(cx - cw, cy)
+            for (i in 0..4) {
+                camino.lineTo(cx - cw + (cw * 2f / 4f) * i, if (i % 2 == 0) cy - 7f * d else cy)
+            }
+            camino.lineTo(cx + cw, cy)
+            camino.lineTo(cx, cy + 6f * d)
+            camino.close()
+            canvas.drawPath(camino, pincel)
 
             if (!duerme) {
-                pincel.color = FONDO
-                if (parpadeo > 2.6f) {
+                if (parpadeo > 2.7f) {
+                    pincel.color = 0xFF3B1E2A.toInt()
                     pincel.strokeWidth = 2f * d
                     pincel.style = Paint.Style.STROKE
-                    canvas.drawLine(cx - 6f * d, cabezaY - 2f * d, cx - 2f * d, cabezaY - 2f * d, pincel)
-                    canvas.drawLine(cx + 2f * d, cabezaY - 2f * d, cx + 6f * d, cabezaY - 2f * d, pincel)
+                    canvas.drawLine(cx - 8f * d, cabezaY + 2f * d, cx - 3f * d, cabezaY + 2f * d, pincel)
+                    canvas.drawLine(cx + 3f * d, cabezaY + 2f * d, cx + 8f * d, cabezaY + 2f * d, pincel)
                     pincel.style = Paint.Style.FILL
                 } else {
-                    canvas.drawCircle(cx - 4f * d, cabezaY - 2f * d, 1.8f * d, pincel)
-                    canvas.drawCircle(cx + 4f * d, cabezaY - 2f * d, 1.8f * d, pincel)
+                    pincel.color = 0xFFFF4D6D.toInt()
+                    canvas.drawOval(
+                        RectF(cx - 8f * d, cabezaY - 3f * d, cx - 2f * d, cabezaY + 5f * d), pincel)
+                    canvas.drawOval(
+                        RectF(cx + 2f * d, cabezaY - 3f * d, cx + 8f * d, cabezaY + 5f * d), pincel)
+                    pincel.color = 0xFFFFFFFF.toInt()
+                    canvas.drawCircle(cx - 6.5f * d, cabezaY, 1.4f * d, pincel)
+                    canvas.drawCircle(cx + 3.5f * d, cabezaY, 1.4f * d, pincel)
                 }
-            }
-
-            if (duerme) {
-                pincel.color = CYAN
+                pincel.color = 0xFFB07A6A.toInt()
+                pincel.strokeWidth = 1.2f * d
+                pincel.style = Paint.Style.STROKE
+                canvas.drawLine(cx - 2f * d, cabezaY + 10f * d, cx + 2f * d, cabezaY + 10f * d, pincel)
+                pincel.style = Paint.Style.FILL
+            } else {
+                pincel.color = 0xFFFF8AD0.toInt()
                 pincel.textSize = 11f * d
-                canvas.drawText("z", cx + 12f * d, cabezaY - 14f * d - (fase * 3f % 10f) * d, pincel)
-                canvas.drawText("z", cx + 20f * d, cabezaY - 24f * d - (fase * 5f % 12f) * d, pincel)
+                canvas.drawText("z", cx + 14f * d, cabezaY - 16f * d - (fase * 3f % 10f) * d, pincel)
+                canvas.drawText("z", cx + 22f * d, cabezaY - 26f * d - (fase * 5f % 12f) * d, pincel)
             }
             canvas.restore()
 
             val g = globo
             if (g != null && !duerme) {
-                pincel.color = CYAN
+                pincel.color = 0xFFFF8AD0.toInt()
                 val ancho = minOf(w - 4f * d, texto.measureText(g) + 14f * d)
                 val caja = RectF((w - ancho) / 2f, 4f * d, (w + ancho) / 2f, 30f * d)
                 canvas.drawRoundRect(caja, 8f * d, 8f * d, pincel)
