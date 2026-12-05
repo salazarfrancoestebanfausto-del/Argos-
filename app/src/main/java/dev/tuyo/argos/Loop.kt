@@ -69,6 +69,11 @@ object Loop {
             return true
         }
 
+        if (s == "olvida") {
+            Duda.limpia(c)
+            Decir.say(c, "Olvidado.")
+            return true
+        }
         if (s.startsWith("apunta ")) {
             val que = s.substringAfter(" ").trim()
             if (que.isNotEmpty()) {
@@ -513,10 +518,4 @@ object Loop {
             val cruce = palabras.count { t.contains(it) }
             Valor.puntaje(c, ctx, cd.clave) + cruce * peso + extra
         }
-        val ordenados = base.indices.sortedByDescending { puntos[it] }.map { base[it] }
-        if (!erratica && Curio.explora(c) && vetados.isEmpty()) {
-            return ordenados.take(3).random()
-        }
-        return ordenados.first()
-    }
-}
+        val ordenados = base.indices.sort
