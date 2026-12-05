@@ -59,6 +59,14 @@ object Loop {
             return
         }
 
+        val charla = Charla.responde(c, t)
+        if (charla != null) {
+            decir("«" + charla + "»")
+            Mouth.say(charla)
+            alTerminar?.invoke()
+            return
+        }
+
         var pendiente = textoAOrden(t)
         corriendo = true
         deshacer.clear()
@@ -111,10 +119,11 @@ object Loop {
                     val sig = Diario.firma(antes)
                     val ctx = Diario.contexto(fg, sig)
 
-                    if (pendiente != null) {
+                    val escrito = pendiente
+                    if (escrito != null) {
                         val campo = enfocado()
                         if (campo != null) {
-                            val a = Action("type", text = pendiente, pkg = fg ?: "")
+                            val a = Action("type", text = escrito, pkg = fg ?: "")
                             decir("› " + a.describe())
                             if (!permiso(h, c, a)) { decir("negado"); Mouth.say("Negado"); break }
                             val id = Diario.apunta(c, tarea, paso, fg, sig, "type", "campo", 0, 0)
@@ -125,7 +134,7 @@ object Loop {
                             ultimoObj = "campo"
                             val previo = campo
                             deshacer.addFirst { Hand.inst?.type(previo) }
-                            hand.type(pendiente)
+                            hand.type(escrito)
                             Thread.sleep(600)
                             Diario.marca(c, id, 1, 600)
                             Valor.refuerza(c, ctx, "campo", 1)
@@ -227,7 +236,7 @@ object Loop {
     private fun enfocado(): String? = runCatching {
         Hand.inst?.rootInActiveWindow
             ?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-            ?.text?.toString()?.takeIf { true }
+            ?.text?.toString()
     }.getOrNull()
 
     private fun textoAOrden(t: String): String? {
@@ -240,7 +249,7 @@ object Loop {
 
     private fun candidatos(pantalla: String): List<Cand> {
         val l = ArrayList<Cand>()
-        for (linea in pantalla.lineSplit('\n')) {
+        for (linea in pantalla.split('\n')) {
             if (!linea.contains("[accion]")) continue
             val i = linea.indexOf('"')
             val j = linea.lastIndexOf('"')
