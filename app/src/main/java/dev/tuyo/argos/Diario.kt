@@ -10,10 +10,7 @@ import java.security.MessageDigest
  * Hipocampo. Diario de episodios.
  *
  * Guarda cada intento con su contexto, su firma de pantalla y su resultado.
- * Es la materia prima de la recombinacion y de la mutacion: sin episodios
- * no hay nada que juntar ni que corregir.
- *
- * Nada sale del telefono.
+ * Es la materia prima de la recombinacion, de la mutacion y del relato.
  */
 object Diario {
 
@@ -41,6 +38,7 @@ object Diario {
             )
             db.execSQL("CREATE INDEX ix_epi_sig ON epi(sig)")
             db.execSQL("CREATE INDEX ix_epi_tarea ON epi(tarea)")
+            db.execSQL("CREATE INDEX ix_epi_ts ON epi(ts)")
         }
 
         override fun onUpgrade(db: SQLiteDatabase, o: Int, n: Int) {}
@@ -61,11 +59,6 @@ object Diario {
         return d.joinToString("") { "%02x".format(it) }.take(12)
     }
 
-    /**
-     * Firma de pantalla. Normaliza para que "3 mensajes" y "5 mensajes"
-     * cuenten como la misma pantalla: minusculas, numeros fuera, tokens
-     * unicos y ordenados, y un hash corto al final.
-     */
     fun firma(texto: String): String {
         val t = texto.lowercase()
             .replace(Regex("\\d{4,}"), "#")
@@ -90,23 +83,14 @@ object Diario {
         return hash("$pkg|$sig|$franja")
     }
 
-    /** Abre una tarea y devuelve su id. */
     fun abrir(c: Context): Long {
         podar(c)
         return System.currentTimeMillis()
     }
 
-    /** Anota un intento. Devuelve el id del episodio para marcarlo despues. */
     fun apunta(
-        c: Context,
-        tarea: Long,
-        paso: Int,
-        pkg: String?,
-        sig: String,
-        accion: String,
-        objetivo: String?,
-        x: Int,
-        y: Int
+        c: Context, tarea: Long, paso: Int, pkg: String?, sig: String,
+        accion: String, objetivo: String?, x: Int, y: Int
     ): Long {
         val v = ContentValues().apply {
             put("ts", System.currentTimeMillis())
@@ -122,7 +106,6 @@ object Diario {
         return db(c).insert("epi", null, v)
     }
 
-    /** Cierra un episodio: 1 acerto, 0 neutro, -1 error. */
     fun marca(c: Context, id: Long, resultado: Int, ms: Long) {
         if (id <= 0) return
         val v = ContentValues().apply {
@@ -132,10 +115,6 @@ object Diario {
         runCatching { db(c).update("epi", v, "id = ?", arrayOf(id.toString())) }
     }
 
-    /**
-     * Secuencias completas que terminaron bien en esta pantalla.
-     * Es lo que se recombinara despues.
-     */
     fun buenas(c: Context, sig: String, limite: Int = 20): List<Long> {
         val r = runCatching {
             db(c).rawQuery(
@@ -151,16 +130,15 @@ object Diario {
         return r.getOrDefault(emptyList())
     }
 
-    /** Los pasos de una tarea, en orden. */
     fun pasos(c: Context, tarea: Long): List<String> {
         val r = runCatching {
             db(c).rawQuery(
-                "SELECT accion, objetivo, x, y FROM epi WHERE tarea = ? ORDER BY paso",
+                "SELECT accion, objetivo, resultado FROM epi WHERE tarea = ? ORDER BY paso",
                 arrayOf(tarea.toString())
             ).use { q ->
                 val l = ArrayList<String>()
                 while (q.moveToNext()) {
-                    l.add("${q.getString(0)}|${q.getString(1)}|${q.getInt(2)}|${q.getInt(3)}")
+                    l.add(q.getString(0) + "|" + (q.getString(1) ?: "") + "|" + q.getInt(2))
                 }
                 l
             }
@@ -168,7 +146,6 @@ object Diario {
         return r.getOrDefault(emptyList())
     }
 
-    /** Tasa de acierto en una pantalla. 0.0 a 1.0, o -1 si no hay datos. */
     fun acierto(c: Context, sig: String): Double {
         val r = runCatching {
             db(c).rawQuery(
@@ -181,7 +158,42 @@ object Diario {
         return r.first.toDouble() / r.second
     }
 
-    /** Tira los episodios viejos y sin valor, dejando los aciertos. */
+    /** Tareas con actividad desde un instante, la mas reciente primero. */
+    fun tareas(c: Context, desde: Long, limite: Int = 25): List<Long> {
+        val r = runCatching {
+            db(c).rawQuery(
+                "SELECT tarea, MAX(ts) AS t FROM epi WHERE ts >= ? " +
+                    "GROUP BY tarea ORDER BY t DESC LIMIT ?",
+                arrayOf(desde.toString(), limite.toString())
+            ).use { q ->
+                val l = ArrayList<Long>()
+                while (q.moveToNext()) l.add(q.getLong(0))
+                l
+            }
+        }
+        return r.getOrDefault(emptyList())
+    }
+
+    /** Cuenta aciertos y fallos de una tarea. */
+    fun cuenta(c: Context, tarea: Long): Pair<Int, Int> {
+        val r = runCatching {
+            db(c).rawQuery(
+                "SELECT SUM(CASE WHEN resultado = 1 THEN 1 ELSE 0 END), " +
+                    "SUM(CASE WHEN resultado = -1 THEN 1 ELSE 0 END) " +
+                    "FROM epi WHERE tarea = ?",
+                arrayOf(tarea.toString())
+            ).use { q -> if (q.moveToNext()) q.getInt(0) to q.getInt(1) else 0 to 0 }
+        }
+        return r.getOrDefault(0 to 0)
+    }
+
+    fun paquete(c: Context, tarea: Long): String? = runCatching {
+        db(c).rawQuery(
+            "SELECT pkg FROM epi WHERE tarea = ? AND pkg IS NOT NULL LIMIT 1",
+            arrayOf(tarea.toString())
+        ).use { q -> if (q.moveToNext()) q.getString(0) else null }
+    }.getOrNull()
+
     fun podar(c: Context) {
         runCatching {
             db(c).execSQL(
