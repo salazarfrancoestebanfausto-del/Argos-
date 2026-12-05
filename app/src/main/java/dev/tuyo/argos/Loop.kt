@@ -91,13 +91,11 @@ object Loop {
             val que = s.substringAfter(" ").substringAfter("navegador ").trim()
             if (que.isNotEmpty()) {
                 Decir.say(c, "Voy a mirar " + que + ".")
-                if (Navegar.abrir(c, que)) {
-                    Thread {
-                        Thread.sleep(5000)
-                        val r = Navegar.leer(c)
-                        if (r != null) Decir.say(c, r)
-                    }.start()
-                }
+                Thread {
+                    val r = Navegar.navegar(c, que)
+                    Decir.say(c, if (r == null) "No encontré nada claro."
+                    else "Esto es lo que vi: " + r)
+                }.start()
             }
             return true
         }
@@ -518,4 +516,4 @@ object Loop {
             val cruce = palabras.count { t.contains(it) }
             Valor.puntaje(c, ctx, cd.clave) + cruce * peso + extra
         }
-        val ordenados = base.indices.sort
+        val ordenados = base.indices.sortedByDescending { puntos[it] }.map { bas
