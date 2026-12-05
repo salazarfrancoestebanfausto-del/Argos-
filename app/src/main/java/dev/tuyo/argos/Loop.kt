@@ -12,8 +12,8 @@ import java.util.concurrent.TimeUnit
 /**
  * Corteza prefrontal y cuerpo calloso.
  *
- * Mira los botones de la pantalla, los puntua con Valor y elige uno.
- * Termina cuando el objetivo aparece, no cuando se acaban los pasos.
+ * En el lanzador abre por nombre; en el resto mira los botones, los puntua
+ * con Valor y elige. Termina cuando el objetivo aparece.
  */
 object Loop {
 
@@ -59,7 +59,6 @@ object Loop {
         Mouth.say("Vale.")
     }
 
-    /** Ordenes de voz sobre la propia nina. Devuelve true si la consume. */
     private fun vozOrden(c: Context, t: String): Boolean {
         val s = t.lowercase()
         if (s == "duerme" || s == "a dormir" || s == "descansa" || s == "duérmete") {
@@ -160,6 +159,13 @@ object Loop {
                     if (Ajustes.caliente(c)) {
                         decir("caliente, espero")
                         Thread.sleep(3000)
+                    }
+
+                    val inicio = fg != null && Ajustes.esInicio(c, fg)
+                    if (inicio && paso <= 3 && pendiente == null && abrirPorNombre(c, meta)) {
+                        decir("abro por nombre")
+                        Thread.sleep(1400)
+                        continue
                     }
 
                     decir("paso " + paso + ": mirando…")
@@ -279,6 +285,15 @@ object Loop {
                 h.post { alTerminar?.invoke() }
             }
         }.start()
+    }
+
+    private fun abrirPorNombre(c: Context, meta: List<String>): Boolean {
+        for (w in meta) {
+            val cn = runCatching { Opener.resolve(w) }.getOrNull() ?: continue
+            runCatching { Opener.fire(c, cn) }
+            return true
+        }
+        return false
     }
 
     private fun logrado(
