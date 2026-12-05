@@ -4,13 +4,16 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import android.os.Handler
+import android.os.Looper
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * Macros. Secuencias que salieron bien y se repiten sin adivinar.
  *
- * Cada macro guarda pasos por texto de nodo, no por coordenada, para que
- * sobreviva a cambios de tamano. Lleva aciertos y fallos; la que falla
- * se tira.
+ * Cada macro guarda pasos por texto de nodo, no por coordenada.
+ * Lleva aciertos y fallos; la que falla se tira.
  */
 object Macro {
 
@@ -101,15 +104,29 @@ object Macro {
         }
     }
 
-    /** Ejecuta una macro. Devuelve el indice del paso que fallo, o -1 si completo. */
-    fun juega(c: Context, m: M): Int {
+    /**
+     * Ejecuta una macro. Si pedir es true, consulta paso por paso.
+     * Devuelve el indice del paso que fallo, -1 si completo, -2 si cortado.
+     */
+    fun juega(c: Context, m: M, pedir: Boolean): Int {
         val hand = Hand.inst ?: return 0
         for (i in m.pasos.indices) {
+            if (!Loop.corriendo) return -2
             val p = m.pasos[i].split("|")
             if (p.size < 2) continue
             val tipo = p[0]
             val objetivo = p[1]
             if (tipo != "tap" || objetivo.isBlank()) continue
+
+            if (pedir) {
+                val a = Action("tap", 0, 0, objetivo, hand.fg() ?: "")
+                val latch = CountDownLatch(1)
+                var ok = false
+                Handler(Looper.getMainLooper()).post {
+                    Consentimiento.pedir(c, a) { r -> ok = r; latch.countDown() }
+                }
+                if (!latch.await(14, TimeUnit.SECONDS) || !ok) return -2
+            }
 
             val antes = hand.pantalla()
             val previo = hand.ultimoToque
@@ -118,6 +135,7 @@ object Macro {
             var hubo = false
             val fin = System.currentTimeMillis() + 2000
             while (System.currentTimeMillis() < fin) {
+                if (!Loop.corriendo) return -2
                 if (hand.ultimoToque != previo || hand.pantalla() != antes) { hubo = true; break }
                 Thread.sleep(120)
             }
