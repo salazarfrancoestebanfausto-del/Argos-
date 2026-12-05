@@ -8,10 +8,12 @@ import android.database.sqlite.SQLiteOpenHelper
 /**
  * Duda. Su base de aprendizaje autonomo.
  *
- * Cuando no sabe, guarda la pregunta y espera. Lo que le expliques se
- * queda como respuesta. Tambien guarda lo que resuelve sola en la red.
+ * Cuando no sabe, guarda la pregunta y espera cinco minutos. Lo que le
+ * expliques se queda como respuesta y cierra la duda.
  */
 object Duda {
+
+    private const val VENCE = 5L * 60_000L
 
     private class Base(c: Context) :
         SQLiteOpenHelper(c.applicationContext, "duda.db", null, 1) {
@@ -38,7 +40,6 @@ object Duda {
         return b.writableDatabase
     }
 
-    /** Guarda la pregunta pendiente, sin respuesta todavia. */
     fun apunta(c: Context, preg: String) {
         limpia(c)
         val v = ContentValues().apply {
@@ -48,13 +49,19 @@ object Duda {
         runCatching { db(c).insert("d", null, v) }
     }
 
+    /** La duda abierta, solo si es reciente. */
     fun pendiente(c: Context): String? = runCatching {
         db(c).rawQuery(
-            "SELECT preg FROM d WHERE resp IS NULL ORDER BY ts DESC LIMIT 1", null
-        ).use { q -> if (q.moveToNext()) q.getString(0) else null }
+            "SELECT preg, ts FROM d WHERE resp IS NULL ORDER BY ts DESC LIMIT 1", null
+        ).use { q ->
+            if (!q.moveToNext()) return null
+            if (System.currentTimeMillis() - q.getLong(1) > VENCE) return null
+            q.getString(0)
+        }
     }.getOrNull()
 
     fun guarda(c: Context, preg: String, resp: String, fuente: String) {
+        limpia(c)
         val v = ContentValues().apply {
             put("preg", preg.trim())
             put("resp", resp.trim())
@@ -64,12 +71,10 @@ object Duda {
         runCatching { db(c).insert("d", null, v) }
     }
 
-    /** Borra la pregunta pendiente. */
     fun limpia(c: Context) {
         runCatching { db(c).delete("d", "resp IS NULL", null) }
     }
 
-    /** Respuesta ya guardada para algo parecido. null si no hay. */
     fun mira(c: Context, texto: String): String? {
         val t = texto.lowercase().replace(Regex("[^a-zñáéíóúü ]+"), " ")
             .split(" ").filter { it.length > 3 }.distinct()
