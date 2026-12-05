@@ -210,6 +210,7 @@ object Loop {
 
                 Animo.saciado(c)
                 decir("fin")
+                Informe.recien(c, tarea)
                 if (Curio.quiere(c)) h.post { Preguntas.lanzar(c) }
             } catch (e: Exception) {
                 decir("error: " + e.javaClass.simpleName)
