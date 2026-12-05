@@ -4,7 +4,9 @@ import android.content.Context
 
 /**
  * Boca. Registro de genio: corto, seco, seguro. Vive en el telefono.
- * Si no sabe, busca en la red. Si no hay, pregunta una vez y guarda.
+ *
+ * Antes de preguntar investiga: lo que ya le explicaste y luego la red.
+ * Solo si no hay nada pregunta, con frase distinta cada vez.
  */
 object Charla {
 
@@ -22,13 +24,9 @@ object Charla {
         "para que sirves", "en que me ayudas")
     private val CASA = listOf("donde vives", "donde estas", "de donde eres",
         "que es este lugar")
-    private val ELOGIOS = listOf("bien hecha", "bien hecho", "que buena eres",
-        "eres buena", "muy bien", "buen trabajo", "lo hiciste bien")
-    private val PREGUNTAS = listOf("que es", "que son", "quien es", "quien fue",
-        "como se", "como funciona", "cuando", "donde queda", "por que",
-        "cuanto", "que significa", "que sabes de", "hablame de")
-    private val ORDENES = listOf("abre", "busca", "apunta", "navega", "presupuesto",
-        "duerme", "despierta", "cállate", "habla", "pon", "escribe", "olvida")
+    private val ORDENES = listOf("abre", "cierra", "toca", "pulsa", "escribe", "busca",
+        "ve", "entra", "sube", "baja", "dale", "presiona", "desliza", "copia", "pega",
+        "envia", "borra", "llama", "apaga", "enciende", "pon", "quita", "manda")
 
     private val ESTADOS = listOf(
         "Aburrida. Dame un problema.",
@@ -51,12 +49,6 @@ object Charla {
         "Vivo en este aparato. Es mío también, un poco.",
         "En tu teléfono. Aquí es donde estoy y donde trabajo."
     )
-    private val ORGULLOS = listOf(
-        "Lo sé.",
-        "Obvio. Sigue.",
-        "Gracias. Dame otra.",
-        "Eso mismo pienso."
-    )
     private val FALLOS = listOf(
         "Ups. Anotado.",
         "Fallé. No vuelve a pasar.",
@@ -69,13 +61,16 @@ object Charla {
         if (s.isBlank()) return null
         Lengua.absorbe(c, s)
 
+        if (s.split(" ").firstOrNull() !in ORDENES) {
+            Expli.recibe(c, s)?.let { return it }
+        }
+
         val corto = s.split(" ").size <= 5
         val pregunta = t.contains("?")
 
         if (coincide(s, IDENTIDAD)) return IDENTIDADES.random()
         if (coincide(s, CASA)) return CASAS.random()
         if (coincide(s, CAPACIDAD)) return CAPACIDADES.random()
-        if (coincide(s, ELOGIOS)) return ORGULLOS.random()
         if (coincide(s, ESTADO)) return ESTADOS.random()
         if (coincide(s, SALUDO)) return "Hola. Dime algo difícil."
         if (coincide(s, GRACIAS)) return "Obvio."
@@ -83,51 +78,19 @@ object Charla {
         if (coincide(s, RISAS)) return "Jaja."
         if (s == "si" || s == "no" || s == "ok" || s == "vale") return "Hecho."
 
-        val cola = cola(c, s)
-        if (cola != null) return cola
-
-        val busca = pregunta || PREGUNTAS.any { s.startsWith(it) }
-        if (!corto && !busca) return null
-
-        Duda.apunta(c, s)
-        return "No sé. Explícame."
+        if (!corto && !pregunta) return null
+        return cola(c, s)
     }
 
     fun fallo(): String = FALLOS.random()
 
-    /** Lo que digas despues de un "no se" es la respuesta, si no es una orden. */
-    fun escucha(c: Context, t: String): String? {
-        val preg = Duda.pendiente(c) ?: return null
-        val s = limpiar(t)
-        if (s.isBlank()) return null
-        if (s.split(" ").size < 3) return null
-        if (ORDENES.any { s == it || s.startsWith(it + " ") }) return null
-
-        Duda.guarda(c, preg, s, "dueño")
-        Lengua.mete(c, s)
-        Lengua.absorbe(c, s)
-        return "Anotado. Ya lo sé."
-    }
-
-    private fun cola(c: Context, s: String): String? {
-        val d = Duda.mira(c, s)
-        if (d != null) return d
-
+    private fun cola(c: Context, s: String): String {
         val p = Lengua.parecida(c, s)
         if (p != null) return p
 
-        if (Saber.hayRed(c)) {
-            val r = Saber.responde(c, s)
-            if (r != null) {
-                Duda.guarda(c, s, r, "red")
-                return r
-            }
-        }
+        Expli.busca(c, s)?.let { return it }
 
-        if (!Lengua.lista(c)) return null
-        val semilla = s.split(" ").firstOrNull { it.length > 3 && Lengua.conocida(c, it) }
-        val f = Lengua.frase(c, semilla, 9)
-        return f.ifBlank { null }
+        return Expli.pide(c, s)
     }
 
     private fun coincide(s: String, lista: List<String>): Boolean =
