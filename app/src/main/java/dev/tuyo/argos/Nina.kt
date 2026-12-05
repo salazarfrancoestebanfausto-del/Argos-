@@ -3,7 +3,6 @@ package dev.tuyo.argos
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
@@ -18,9 +17,11 @@ import android.view.WindowManager
 /**
  * Nina. El cuerpo visible de Argos.
  *
- * Se dibuja con codigo: silueta, coleta, vestido. Parpadea, se balancea,
- * camina sola y, cuando esta agotada, se acuesta y duerme.
- * Suelta globos con lo que siente. Se arrastra con el dedo.
+ * Silueta dibujada con codigo: coleta, vestido, parpadeo, vaiven.
+ * Camina sola, suelta globos con lo que siente y, agotada, se acuesta.
+ *
+ * Gestos: toque corto abre el panel, doble deshace, mantener pulsado
+ * escucha. Arrastrar la mueve.
  */
 object Nina {
 
@@ -30,7 +31,8 @@ object Nina {
     private const val FONDO = 0xFF0E1216.toInt()
 
     var alTocar: (() -> Unit)? = null
-    var alDespertar: (() -> Unit)? = null
+    var alDoble: (() -> Unit)? = null
+    var alMantener: (() -> Unit)? = null
 
     private var ventana: View? = null
     private var wm: WindowManager? = null
@@ -65,7 +67,7 @@ object Nina {
                 PixelFormat.TRANSLUCENT)
             p.gravity = Gravity.TOP or Gravity.START
             p.x = (d * 12).toInt()
-            p.y = (d * 260).toInt()
+            p.y = (d * 300).toInt()
             lp = p
 
             runCatching { w.addView(v, p) }
@@ -81,11 +83,22 @@ object Nina {
         }
     }
 
-    fun hablar(c: Context, que: String) {
-        h?.post { vista?.globo(que) }
-    }
+    fun globo(que: String) { h?.post { vista?.globo(que) } }
 
-    fun dormir() { h?.post { vista?.aDormir() } }
+    fun dormir() { h?.post { vista?.acostar(true) } }
+
+    fun despertar() { h?.post { vista?.acostar(false) } }
+
+    /** Cada tarea la cansa. Pasado el umbral se acuesta sola. */
+    fun trabajo(c: Context) {
+        val p = c.getSharedPreferences("nina", 0)
+        val n = p.getInt("cansancio", 0) + 12
+        p.edit().putInt("cansancio", n.coerceAtMost(100)).apply()
+        if (n >= 80) {
+            dormir()
+            globo("tengo sueño")
+        }
+    }
 
     @SuppressLint("ViewConstructor")
     private class Cuerpo(
@@ -104,15 +117,27 @@ object Nina {
         private var caminando = false
         private var destino = 0f
         private var x = 12f * d
-        private var y = 260f * d
+        private var y = 300f * d
         private var globo: String? = null
         private var globoHasta = 0L
         private var ultimoPaseo = 0L
         private var proximoPaseo = 6000L
-        private var toqueAbajo = 0L
+        private var proximoGlobo = 20000L
+        private var ultimoDecaimiento = 0L
+        private var abajo = 0L
         private var arrastro = false
-        private var ultimoToqueX = 0f
-        private var ultimoToqueY = 0f
+        private var largo = false
+        private var lx = 0f
+        private var ly = 0f
+
+        private val sostener = object : Runnable {
+            override fun run() {
+                if (!arrastro) {
+                    largo = true
+                    if (duerme) acostar(false) else Nina.alMantener?.invoke()
+                }
+            }
+        }
 
         init {
             texto.color = FONDO
@@ -126,9 +151,20 @@ object Nina {
                     fase += 0.09f
                     if (fase > 6.28f) fase = 0f
 
-                    if (!duerme && !caminando &&
-                        System.currentTimeMillis() - ultimoPaseo > proximoPaseo) {
-                        paseo()
+                    val ahora = System.currentTimeMillis()
+                    if (ahora - ultimoDecaimiento > 60000L) {
+                        ultimoDecaimiento = ahora
+                        val p = context.getSharedPreferences("nina", 0)
+                        val n = p.getInt("cansancio", 0)
+                        if (n > 0) p.edit().putInt("cansancio", n - 1).apply()
+                        if (duerme && n <= 40) acostar(false)
+                    }
+
+                    if (!duerme && !caminando && ahora - ultimoPaseo > proximoPaseo) paseo()
+
+                    if (!duerme && ahora > proximoGlobo) {
+                        proximoGlobo = ahora + 35000L + (Math.random() * 30000L).toLong()
+                        decirAlgo()
                     }
 
                     if (caminando) {
@@ -138,20 +174,31 @@ object Nina {
                         mover(x.toInt(), y.toInt())
                         if (x == destino) {
                             caminando = false
-                            ultimoPaseo = System.currentTimeMillis()
-                            proximoPaseo = 8000L + (Math.random() * 10000L).toLong()
+                            ultimoPaseo = ahora
+                            proximoPaseo = 9000L + (Math.random() * 12000L).toLong()
                         }
                     }
 
                     parpadeo += 0.05f
                     if (parpadeo > 4f) parpadeo = 0f
-
-                    if (globo != null && System.currentTimeMillis() > globoHasta) globo = null
+                    if (globo != null && ahora > globoHasta) globo = null
 
                     invalidate()
                     postDelayed(this, 33)
                 }
             }, 33)
+        }
+
+        private fun decirAlgo() {
+            val c = context
+            val n = c.getSharedPreferences("nina", 0).getInt("cansancio", 0)
+            val que = when {
+                n >= 70 -> "tengo sueño"
+                Curio.nivel(c) > 0.75 -> "tengo curiosidad"
+                Fuentes.toca(c) -> "tengo hambre"
+                else -> listOf("¿qué hacemos?", "aquí estoy", "te escucho").random()
+            }
+            globo(que)
         }
 
         private fun paseo() {
@@ -167,10 +214,10 @@ object Nina {
             invalidate()
         }
 
-        fun aDormir() {
-            duerme = !duerme
+        fun acostar(si: Boolean) {
+            duerme = si
             caminando = false
-            if (!duerme) alDespertar?.invoke()
+            if (si) globo = null else globoHasta = 0
             invalidate()
         }
 
@@ -245,40 +292,56 @@ object Nina {
 
         @SuppressLint("ClickableViewAccessibility")
         override fun onTouchEvent(e: MotionEvent): Boolean {
-            when (e.action) {
+            when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    toqueAbajo = System.currentTimeMillis()
+                    abajo = System.currentTimeMillis()
                     arrastro = false
-                    ultimoToqueX = e.rawX
-                    ultimoToqueY = e.rawY
+                    largo = false
+                    lx = e.rawX
+                    ly = e.rawY
+                    postDelayed(sostener, 450)
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val dx = e.rawX - ultimoToqueX
-                    val dy = e.rawY - ultimoToqueY
+                    val dx = e.rawX - lx
+                    val dy = e.rawY - ly
                     if (!arrastro && (kotlin.math.abs(dx) > 8 * d || kotlin.math.abs(dy) > 8 * d)) {
                         arrastro = true
                         caminando = false
+                        removeCallbacks(sostener)
                     }
                     if (arrastro) {
                         x += dx
                         y += dy
                         mover(x.toInt(), y.toInt())
-                        ultimoToqueX = e.rawX
-                        ultimoToqueY = e.rawY
+                        lx = e.rawX
+                        ly = e.rawY
                     }
                 }
                 MotionEvent.ACTION_UP -> {
-                    val corto = System.currentTimeMillis() - toqueAbajo < 400
+                    removeCallbacks(sostener)
                     if (arrastro) {
                         ultimoPaseo = System.currentTimeMillis()
-                    } else if (corto) {
-                        if (duerme) aDormir() else alTocar?.invoke()
-                    } else {
-                        aDormir()
+                    } else if (!largo) {
+                        if (duerme) {
+                            acostar(false)
+                        } else {
+                            val corto = System.currentTimeMillis() - abajo < 400
+                            if (corto) {
+                                postDelayed({
+                                    if (Nina.toques == 1) Nina.alTocar?.invoke()
+                                    else Nina.alDoble?.invoke()
+                                    Nina.toques = 0
+                                }, 260)
+                                Nina.toques++
+                            }
+                        }
                     }
                 }
+                MotionEvent.ACTION_CANCEL -> removeCallbacks(sostener)
             }
             return true
         }
     }
+
+    private var toques = 0
 }
