@@ -515,4 +515,8 @@ object Loop {
         }
         val ordenados = base.indices.sortedByDescending { puntos[it] }.map { base[it] }
         if (!erratica && Curio.explora(c) && vetados.isEmpty()) {
-            ret
+            return ordenados.take(3).random()
+        }
+        return ordenados.first()
+    }
+}
