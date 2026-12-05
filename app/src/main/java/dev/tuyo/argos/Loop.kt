@@ -12,8 +12,8 @@ import java.util.concurrent.TimeUnit
 /**
  * Corteza prefrontal y cuerpo calloso.
  *
- * Ya no piensa con el modelo. Mira los botones que hay en pantalla, los
- * puntua con Valor y elige uno. Si sirvio, sube; si no, baja.
+ * Mira los botones de la pantalla, los puntua con Valor y elige uno.
+ * Lo desconocido pesa mas: la curiosidad empuja a probarlo.
  */
 object Loop {
 
@@ -81,6 +81,7 @@ object Loop {
 
                 while (corriendo && paso < PASOS && System.currentTimeMillis() < fin) {
                     paso++
+                    Curio.aburrimiento(c)
 
                     val hand = Hand.inst
                     if (hand == null) {
@@ -117,6 +118,7 @@ object Loop {
                     }
                     val sig = Diario.firma(antes)
                     val ctx = Diario.contexto(fg, sig)
+                    val nuevo = Valor.ancho(c, ctx) == 0
 
                     val escrito = pendiente
                     if (escrito != null) {
@@ -139,7 +141,6 @@ object Loop {
                             Valor.refuerza(c, ctx, "campo", 1)
                             pendiente = null
                             Memoria.ver(c, fg, "type")
-                            Animo.paso(c)
                             continue
                         }
                     }
@@ -154,7 +155,7 @@ object Loop {
                         continue
                     }
 
-                    val elegido = elegir(c, ctx, cands, t, fg) ?: break
+                    val elegido = elegir(c, ctx, cands, t, fg, nuevo) ?: break
                     val a = Action("tap", elegido.x, elegido.y, elegido.texto, fg ?: "")
                     decir("› " + a.describe() + " «" + elegido.texto.take(24) + "»")
                     if (!permiso(h, c, a)) { decir("negado"); Mouth.say("Negado"); break }
@@ -183,7 +184,12 @@ object Loop {
                     if (hubo) {
                         sinEfecto = 0
                         Diario.marca(c, id, 1, ms)
-                        Valor.refuerza(c, ctx, elegido.clave, 1)
+                        if (nuevo) {
+                            Curio.asombro(c)
+                            Valor.refuerza(c, ctx, elegido.clave, 2)
+                        } else {
+                            Valor.refuerza(c, ctx, elegido.clave, 1)
+                        }
                         hand.fg()?.let { if (it != fg) abiertas.add(it) }
                     } else {
                         sinEfecto++
@@ -204,6 +210,7 @@ object Loop {
 
                 Animo.saciado(c)
                 decir("fin")
+                if (Curio.quiere(c)) h.post { Preguntas.lanzar(c) }
             } catch (e: Exception) {
                 decir("error: " + e.javaClass.simpleName)
             } finally {
@@ -268,7 +275,10 @@ object Loop {
     private fun norm(t: String): String =
         t.lowercase().replace(Regex("[^a-zñáéíóúü0-9]+"), " ").trim().take(28)
 
-    private fun elegir(c: Context, ctx: String, cands: List<Cand>, orden: String, fg: String?): Cand? {
+    private fun elegir(
+        c: Context, ctx: String, cands: List<Cand>,
+        orden: String, fg: String?, nuevo: Boolean
+    ): Cand? {
         if (cands.isEmpty()) return null
         if (cands.size == 1) return cands[0]
         val palabras = orden.lowercase()
@@ -285,14 +295,17 @@ object Loop {
             if (conNombre.isNotEmpty()) base = conNombre
         }
 
-        val peso = if (inicio) 1.5 else 0.4
+        val cur = Curio.nivel(c)
+        val peso = (if (inicio) 1.5 else 0.4) * (1.0 + cur)
+        val extra = if (nuevo) 0.5 * cur else 0.0
+
         val puntos = base.map { cd ->
             val t = cd.texto.lowercase()
             val cruce = palabras.count { t.contains(it) }
-            Valor.puntaje(c, ctx, cd.clave) + cruce * peso
+            Valor.puntaje(c, ctx, cd.clave) + cruce * peso + extra
         }
         val ordenados = base.indices.sortedByDescending { puntos[it] }.map { base[it] }
-        if (Math.random() < 0.15) return ordenados.take(3).random()
+        if (Curio.explora(c)) return ordenados.take(3).random()
         return ordenados.first()
     }
 }
