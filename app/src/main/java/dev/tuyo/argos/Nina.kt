@@ -22,6 +22,10 @@ object Nina {
     private const val ALTO = 156
     private const val FONDO = 0xFF0E1216.toInt()
 
+    private val GRUNIDOS = listOf("¡ey!", "¿qué haces?", "así no", "despacio", "oye")
+    private val DESPIERTA = listOf("ya voy", "¿qué?", "estoy", "mmm", "aquí")
+    private val DUERME = listOf("a dormir", "hasta luego", "me acuesto", "ya")
+
     var alTocar: (() -> Unit)? = null
     var alDoble: (() -> Unit)? = null
     var alMantener: (() -> Unit)? = null
@@ -93,7 +97,7 @@ object Nina {
         p.edit().putInt("cansancio", n.coerceAtMost(100)).apply()
         if (n >= 80) {
             dormir()
-            globo("tengo sueño")
+            globo(DUERME.random())
         }
     }
 
@@ -122,6 +126,8 @@ object Nina {
         private var proximoPaseo = 6000L
         private var proximoGlobo = 14000L
         private var ultimoDecaimiento = 0L
+        private var ultimaVez = 0L
+        private var aburrida = false
         private var abajo = 0L
         private var arrastro = false
         private var largo = false
@@ -142,6 +148,7 @@ object Nina {
             texto.color = FONDO
             texto.textSize = 9f * d
             texto.textAlign = Paint.Align.CENTER
+            ultimaVez = System.currentTimeMillis()
         }
 
         fun andar() {
@@ -164,6 +171,11 @@ object Nina {
                     if (!duerme && ahora > proximoGlobo) {
                         proximoGlobo = ahora + 22000L + (Math.random() * 20000L).toLong()
                         decirAlgo()
+                    }
+
+                    if (!duerme && !aburrida && ahora - ultimaVez > 900_000L) {
+                        aburrida = true
+                        globo("me aburro")
                     }
 
                     if (caminando) {
@@ -214,13 +226,15 @@ object Nina {
         fun globo(que: String) {
             globo = que
             globoHasta = System.currentTimeMillis() + 4600
+            ultimaVez = System.currentTimeMillis()
+            aburrida = false
             invalidate()
         }
 
         fun acostar(si: Boolean) {
             duerme = si
             caminando = false
-            if (si) globo = null else globoHasta = 0
+            globo(if (si) DUERME.random() else DESPIERTA.random())
             invalidate()
         }
 
@@ -459,6 +473,7 @@ object Nina {
                         arrastro = true
                         caminando = false
                         removeCallbacks(sostener)
+                        globo(GRUNIDOS.random())
                     }
                     if (arrastro) {
                         x += dx
@@ -480,16 +495,4 @@ object Nina {
                             if (corto) {
                                 toques++
                                 postDelayed({
-                                    if (toques == 1) alTocar?.invoke() else alDoble?.invoke()
-                                    toques = 0
-                                }, 260)
-                            }
-                        }
-                    }
-                }
-                MotionEvent.ACTION_CANCEL -> removeCallbacks(sostener)
-            }
-            return true
-        }
-    }
-}
+                                    if (
