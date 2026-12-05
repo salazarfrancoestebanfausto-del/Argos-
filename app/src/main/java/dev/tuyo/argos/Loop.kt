@@ -12,8 +12,8 @@ import java.util.concurrent.TimeUnit
 /**
  * Corteza prefrontal y cuerpo calloso.
  *
- * En el lanzador abre por nombre; en el resto mira los botones, los puntua
- * con Valor y elige. Termina cuando el objetivo aparece.
+ * Toca por nodo cuando puede y por coordenada cuando no. Aprende del
+ * resultado. Toma tareas de la cola sola si esta libre.
  */
 object Loop {
 
@@ -56,11 +56,24 @@ object Loop {
         ultimoId = 0L
         runCatching { Hand.inst?.back() }
         runCatching { Memoria.corregir(c, ultimoPkg, ultimaAccion) }
-        Mouth.say("Vale.")
+        Mouth.say(Charla.fallo())
     }
 
     private fun vozOrden(c: Context, t: String): Boolean {
-        val s = t.lowercase()
+        val s = t.lowercase().trim()
+        if (s.startsWith("apunta ") || s.startsWith("apunta: ")) {
+            val que = s.substringAfter(" ").trim()
+            if (que.isNotEmpty()) {
+                Tareas.apunta(c, que)
+                Mouth.say("Anotado.")
+            }
+            return true
+        }
+        if (s == "pendientes" || s == "que tienes") {
+            val n = Tareas.pendientes(c)
+            Mouth.say(if (n == 0) "Nada pendiente." else "$n pendientes.")
+            return true
+        }
         if (s == "duerme" || s == "a dormir" || s == "descansa" || s == "duérmete") {
             Nina.dormir()
             Mouth.say("Descanso.")
@@ -230,10 +243,14 @@ object Loop {
                     val m = c.resources.displayMetrics
                     val previo = hand.ultimoToque
                     deshacer.addFirst { Hand.inst?.back() }
-                    hand.tap(
-                        elegido.x.coerceIn(0, 1000) * m.widthPixels / 1000f,
-                        elegido.y.coerceIn(0, 1000) * m.heightPixels / 1000f
-                    ) {}
+
+                    val porNodo = elegido.texto.isNotBlank() && hand.tocarTexto(elegido.texto)
+                    if (!porNodo) {
+                        hand.tap(
+                            elegido.x.coerceIn(0, 1000) * m.widthPixels / 1000f,
+                            elegido.y.coerceIn(0, 1000) * m.heightPixels / 1000f
+                        ) {}
+                    }
 
                     val t0 = SystemClock.elapsedRealtime()
                     val hubo = huboEfecto(hand, previo, antes, fg)
@@ -283,6 +300,7 @@ object Loop {
                 corriendo = false
                 Castigo.ocultar()
                 h.post { alTerminar?.invoke() }
+                h.postDelayed({ Tareas.siToca(c) }, 12000)
             }
         }.start()
     }
