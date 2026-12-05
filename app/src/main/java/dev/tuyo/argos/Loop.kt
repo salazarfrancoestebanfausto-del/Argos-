@@ -3,23 +3,47 @@ package dev.tuyo.argos
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.TextView
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
+/**
+ * Corteza prefrontal y cuerpo calloso.
+ *
+ * Ya no piensa con el modelo. Mira los botones que hay en pantalla, los
+ * puntua con Valor y elige uno. Si sirvio, sube; si no, baja. El modelo
+ * queda solo para cuando se le pida editar codigo desde Forja.
+ */
 object Loop {
+
+    private const val PASOS = 8
+    private const val RELOJ = 90_000L
+    private const val ESPERA = 2_500L
+    private const val PROPIO = "dev.tuyo.argos"
 
     @Volatile var corriendo = false
     var ultimaAccion = ""
     var ultimoPkg: String? = null
+    private var ultimoId = 0L
+    private var ultimoCtx = ""
+    private var ultimoObj = ""
     private val deshacer = ArrayDeque<() -> Unit>()
     private val abiertas = HashSet<String>()
+
+    private class Cand(val clave: String, val texto: String, val x: Int, val y: Int)
 
     fun retroceder() {
         val d = deshacer.removeFirstOrNull() ?: return
         runCatching { d() }
         val c = Hand.inst ?: return
-        Memoria.corregir(c, ultimoPkg, ultimaAccion)
+        if (ultimoId > 0L) {
+            runCatching { Diario.marca(c, ultimoId, -1, 0) }
+            runCatching { Valor.refuerza(c, ultimoCtx, ultimoObj, -1) }
+            ultimoId = 0L
+        }
+        runCatching { Memoria.corregir(c, ultimoPkg, ultimaAccion) }
     }
 
     fun lanzar(c: Context, t: String, log: TextView?, alTerminar: (() -> Unit)? = null) {
@@ -35,81 +59,141 @@ object Loop {
             return
         }
 
+        var pendiente = textoAOrden(t)
         corriendo = true
         deshacer.clear()
         abiertas.clear()
-        val reglas = Rules.load(c)
+
         Thread {
             try {
+                val fin = System.currentTimeMillis() + RELOJ
                 var paso = 0
                 var sinEfecto = 0
-                val hecho = StringBuilder()
-                while (corriendo && paso < 10) {
+                var violaciones = 0
+                val tarea = Diario.abrir(c)
+
+                while (corriendo && paso < PASOS && System.currentTimeMillis() < fin) {
                     paso++
 
-                    val fg = Hand.inst?.fg()
-                    if (fg != null && fg != "dev.tuyo.argos" && fg !in abiertas &&
-                        !Ajustes.dejaPasar(c, fg)) {
-                        decir("app no permitida: " + fg)
-                        Mouth.say("App no permitida")
+                    val hand = Hand.inst
+                    if (hand == null) {
+                        decir("servicio caído")
+                        Mouth.say("Servicio caído")
                         break
                     }
+
+                    val fg = hand.fg()
+                    if (fg != null && fg != PROPIO && fg !in abiertas &&
+                        !Ajustes.dejaPasar(c, fg)) {
+                        violaciones++
+                        if (violaciones >= 2) {
+                            decir("app no permitida: " + fg)
+                            Mouth.say("App no permitida")
+                            break
+                        }
+                        hand.back()
+                        Thread.sleep(700)
+                        continue
+                    }
+                    violaciones = 0
+
                     if (Ajustes.caliente(c)) {
                         decir("caliente, espero")
                         Thread.sleep(3000)
                     }
 
                     decir("paso " + paso + ": mirando…")
-                    val antes = Hand.inst?.pantalla() ?: ""
-                    if (antes.isBlank()) { decir("no puedo leer la pantalla"); break }
-
-                    val ver = Ojo.hayVision(c)
-                    val b64 = if (ver) {
-                        ScreenCapture.grab()?.let { ScreenCapture.b64(it) } ?: ""
-                    } else ""
-
-                    decir("paso " + paso + ": pensando…")
-                    val raw = Model.call(c, antes, b64, reglas, t, hecho.toString())
-                    if (raw == null) { decir("el modelo no responde"); Mouth.say("El modelo no responde"); break }
-                    val a = Action.parse(raw)
-                    if (a == null) { decir("JSON raro: " + raw.take(70)); break }
-
-                    decir("› " + a.describe())
-                    if (a.type == "done" || a.type == "ask") {
-                        decir("✓ " + a.text)
-                        Mouth.say(a.text)
+                    val antes = hand.pantalla()
+                    if (antes.isBlank()) {
+                        decir("no puedo leer la pantalla")
                         break
                     }
+                    val sig = Diario.firma(antes)
+                    val ctx = Diario.contexto(fg, sig)
 
-                    var ok = false
-                    val latch = CountDownLatch(1)
-                    h.post { Consentimiento.pedir(c, a) { r -> ok = r; latch.countDown() } }
-                    latch.await(14, TimeUnit.SECONDS)
-                    if (!ok) { decir("negado"); Mouth.say("Negado"); break }
+                    if (pendiente != null) {
+                        val campo = enfocado()
+                        if (campo != null) {
+                            val a = Action("type", text = pendiente, pkg = fg ?: "")
+                            decir("› " + a.describe())
+                            if (!permiso(h, c, a)) { decir("negado"); Mouth.say("Negado"); break }
+                            val id = Diario.apunta(c, tarea, paso, fg, sig, "type", "campo", 0, 0)
+                            ultimaAccion = "type"
+                            ultimoPkg = fg
+                            ultimoId = id
+                            ultimoCtx = ctx
+                            ultimoObj = "campo"
+                            val previo = campo
+                            deshacer.addFirst { Hand.inst?.type(previo) }
+                            hand.type(pendiente)
+                            Thread.sleep(600)
+                            Diario.marca(c, id, 1, 600)
+                            Valor.refuerza(c, ctx, "campo", 1)
+                            pendiente = null
+                            Memoria.ver(c, fg, "type")
+                            Animo.paso(c)
+                            continue
+                        }
+                    }
 
-                    ejecutar(c, a)
-                    Thread.sleep(750)
-
-                    val despues = Hand.inst?.pantalla() ?: ""
-                    if (despues == antes && a.type != "back" && a.type != "type") {
+                    val cands = candidatos(antes)
+                    if (cands.isEmpty()) {
+                        decir("nada que pulsar, atrás")
+                        hand.back()
+                        Thread.sleep(800)
                         sinEfecto++
-                        hecho.append(a.type).append(" (sin efecto) ")
-                        if (sinEfecto >= 3) {
+                        if (sinEfecto >= 2) break
+                        continue
+                    }
+
+                    val elegido = elegir(c, ctx, cands, t) ?: break
+                    val a = Action("tap", elegido.x, elegido.y, elegido.texto, fg ?: "")
+                    decir("› " + a.describe() + " «" + elegido.texto.take(24) + "»")
+                    if (!permiso(h, c, a)) { decir("negado"); Mouth.say("Negado"); break }
+
+                    val id = Diario.apunta(
+                        c, tarea, paso, fg, sig, "tap", elegido.clave, elegido.x, elegido.y
+                    )
+                    ultimaAccion = "tap"
+                    ultimoPkg = fg
+                    ultimoId = id
+                    ultimoCtx = ctx
+                    ultimoObj = elegido.clave
+
+                    val m = c.resources.displayMetrics
+                    val previo = hand.ultimoToque
+                    deshacer.addFirst { Hand.inst?.back() }
+                    hand.tap(
+                        elegido.x.coerceIn(0, 1000) * m.widthPixels / 1000f,
+                        elegido.y.coerceIn(0, 1000) * m.heightPixels / 1000f
+                    ) {}
+
+                    val t0 = SystemClock.elapsedRealtime()
+                    val hubo = huboEfecto(hand, previo, antes, fg)
+                    val ms = SystemClock.elapsedRealtime() - t0
+
+                    if (hubo) {
+                        sinEfecto = 0
+                        Diario.marca(c, id, 1, ms)
+                        Valor.refuerza(c, ctx, elegido.clave, 1)
+                        hand.fg()?.let { if (it != fg) abiertas.add(it) }
+                    } else {
+                        sinEfecto++
+                        Diario.marca(c, id, -1, ms)
+                        Valor.refuerza(c, ctx, elegido.clave, -1)
+                        decir("sin efecto")
+                        if (sinEfecto >= 2) {
                             decir("la pantalla no reacciona")
                             Mouth.say("La pantalla no reacciona")
                             break
                         }
-                        decir("no cambió, reintento")
-                        ejecutar(c, a)
-                        Thread.sleep(750)
-                    } else {
-                        sinEfecto = 0
-                        hecho.append(a.type).append(' ')
                     }
-                    Memoria.ver(c, Hand.inst?.fg(), a.type)
+
+                    Memoria.ver(c, hand.fg(), "tap")
                     Animo.paso(c)
                     Thread.sleep(Animo.espera(c))
                 }
+
                 Animo.saciado(c)
                 decir("fin")
             } catch (e: Exception) {
@@ -121,37 +205,74 @@ object Loop {
         }.start()
     }
 
-    private fun ejecutar(c: Context, a: Action) {
-        val m = c.resources.displayMetrics
-        val w = m.widthPixels
-        val hh = m.heightPixels
-        ultimaAccion = a.type
-        ultimoPkg = Hand.inst?.fg()
-        if (a.type == "tap") {
-            deshacer.addFirst { Hand.inst?.back() }
-            Hand.inst?.tap(a.px(w).toFloat(), a.py(hh).toFloat()) {}
+    private fun permiso(h: Handler, c: Context, a: Action): Boolean {
+        val latch = CountDownLatch(1)
+        var ok = false
+        h.post { Consentimiento.pedir(c, a) { r -> ok = r; latch.countDown() } }
+        latch.await(14, TimeUnit.SECONDS)
+        return ok
+    }
+
+    private fun huboEfecto(hand: Hand, previo: Long, antes: String, fg: String?): Boolean {
+        val fin = SystemClock.elapsedRealtime() + ESPERA
+        while (SystemClock.elapsedRealtime() < fin) {
+            if (hand.ultimoToque != previo) return true
+            if (hand.fg() != fg) return true
+            if (hand.pantalla() != antes) return true
+            Thread.sleep(120)
         }
-        if (a.type == "swipe") {
-            val pr = a.text.split(",").mapNotNull { it.trim().toIntOrNull() }
-            if (pr.size == 2) Hand.inst?.swipe(a.px(w).toFloat(), a.py(hh).toFloat(),
-                pr[0] * w / 1000f, pr[1] * hh / 1000f) {}
+        return false
+    }
+
+    private fun enfocado(): String? = runCatching {
+        Hand.inst?.rootInActiveWindow
+            ?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            ?.text?.toString()?.takeIf { true }
+    }.getOrNull()
+
+    private fun textoAOrden(t: String): String? {
+        val s = t.trim()
+        for (p in listOf("escribe ", "busca ", "pon ", "dicta ")) {
+            if (s.length > p.length && s.startsWith(p, true)) return s.substring(p.length).trim()
         }
-        if (a.type == "type") {
-            deshacer.addFirst { Hand.inst?.type("") }
-            Hand.inst?.type(a.text)
+        return null
+    }
+
+    private fun candidatos(pantalla: String): List<Cand> {
+        val l = ArrayList<Cand>()
+        for (linea in pantalla.lineSplit('\n')) {
+            if (!linea.contains("[accion]")) continue
+            val i = linea.indexOf('"')
+            val j = linea.lastIndexOf('"')
+            val txt = if (i >= 0 && j > i) linea.substring(i + 1, j).trim() else ""
+            val a = linea.indexOf('(')
+            val b = linea.indexOf(',')
+            val d = linea.indexOf(')')
+            if (a < 0 || b < a || d < b) continue
+            val x = linea.substring(a + 1, b).trim().toIntOrNull() ?: continue
+            val y = linea.substring(b + 1, d).trim().toIntOrNull() ?: continue
+            val clave = if (txt.isNotBlank()) norm(txt) else "#" + x + "," + y
+            l.add(Cand(clave, txt, x, y))
         }
-        if (a.type == "back") {
-            deshacer.addFirst { }
-            Hand.inst?.back()
+        return l
+    }
+
+    private fun norm(t: String): String =
+        t.lowercase().replace(Regex("[^a-zñáéíóúü0-9]+"), " ").trim().take(28)
+
+    private fun elegir(c: Context, ctx: String, cands: List<Cand>, orden: String): Cand? {
+        if (cands.isEmpty()) return null
+        if (cands.size == 1) return cands[0]
+        val palabras = orden.lowercase()
+            .split(Regex("[^a-zñáéíóúü]+"))
+            .filter { it.length > 3 }
+        val puntos = cands.map { cd ->
+            val txt = cd.texto.lowercase()
+            val cruce = palabras.count { txt.contains(it) }
+            Valor.puntaje(c, ctx, cd.clave) + cruce * 0.4
         }
-        if (a.type == "open") {
-            deshacer.addFirst { Hand.inst?.back() }
-            val cn = Opener.resolve(a.text)
-            if (cn != null) {
-                Opener.fire(c, cn)
-                Thread.sleep(900)
-                Hand.inst?.fg()?.let { abiertas.add(it) }
-            }
-        }
+        val ordenados = cands.indices.sortedByDescending { puntos[it] }.map { cands[it] }
+        if (Math.random() < 0.15) return ordenados.take(3).random()
+        return ordenados.first()
     }
 }
