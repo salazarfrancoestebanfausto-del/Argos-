@@ -22,6 +22,8 @@ object Gut {
         "poesia espanola", "cuentos", "teatro", "fabula", "refranes"
     )
 
+    fun temas(): List<String> = TEMAS
+
     /** Busca, baja y aprende. Devuelve cuantas letras absorbio, o 0. */
     fun aprende(c: Context, tema: String): Int {
         val t = tema.trim()
@@ -45,7 +47,7 @@ object Gut {
         cn.connectTimeout = 12000
         cn.readTimeout = 20000
         cn.setRequestProperty("User-Agent", "Argos/1.0")
-        val js = cn.inputStream().bufferedReader().use { it.readText() }
+        val js = cn.inputStream.bufferedReader().use { it.readText() }
         cn.disconnect()
 
         val res = JSONObject(js).optJSONArray("results") ?: return ""
@@ -68,7 +70,7 @@ object Gut {
         cd.connectTimeout = 12000
         cd.readTimeout = 25000
         cd.setRequestProperty("User-Agent", "Argos/1.0")
-        val br = cd.inputStream().bufferedReader()
+        val br = cd.inputStream.bufferedReader()
         val sb = StringBuilder()
         val buf = CharArray(4096)
         while (sb.length < TOPE) {
