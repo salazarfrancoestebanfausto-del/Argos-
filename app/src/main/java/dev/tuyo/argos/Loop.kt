@@ -12,8 +12,11 @@ import java.util.concurrent.TimeUnit
 /**
  * Corteza prefrontal y cuerpo calloso.
  *
- * Primero intenta un plan conocido. Si no hay o falla, tantea y aprende.
- * Detecta sus fallas y las dice. Si esta libre, la Vida la pone a algo.
+ * Ya no piensa con el modelo. Mira los botones que hay en pantalla, los
+ * puntua con Valor y elige uno. Si sirvio, sube; si no, baja.
+ *
+ * Las ordenes de voz se atienden antes de tocar nada: leer, preguntar,
+ * traducir y lo conversacional van primero.
  */
 object Loop {
 
@@ -44,22 +47,61 @@ object Loop {
         runCatching { Memoria.corregir(c, ultimoPkg, ultimaAccion) }
     }
 
-    fun castigar() {
-        val c = Hand.inst ?: return
-        if (ultimoId > 0L) runCatching { Diario.marca(c, ultimoId, -1, 0) }
-        if (ultimoObj.isNotEmpty()) {
-            vetados.add(ultimoObj)
-            runCatching { Valor.refuerza(c, ultimoCtx, ultimoObj, -3) }
-        }
-        ultimoId = 0L
-        runCatching { Hand.inst?.back() }
-        runCatching { Memoria.corregir(c, ultimoPkg, ultimaAccion) }
-        Decir.say(c, Charla.fallo())
-        corriendo = false
-    }
-
     private fun vozOrden(c: Context, t: String): Boolean {
         val s = t.lowercase().trim()
+        if (s.isBlank()) return false
+
+        val w = s.replace("á", "a").replace("é", "e").replace("í", "i")
+            .replace("ó", "o").replace("ú", "u")
+
+        if (w.startsWith("aprende de ")) {
+            val que = s.substringAfter(" de ").trim()
+            if (que.isNotEmpty()) {
+                Decir.say(c, "Voy a leer sobre " + que + ".")
+                Thread {
+                    val n = Libros.aprende(c, que)
+                    Decir.say(c, if (n == 0) "No encontré nada útil." else "Leí algo de " + que + ".")
+                }.start()
+            }
+            return true
+        }
+        if (w == "lee" || w == "lee algo") {
+            Decir.say(c, "Busco algo que leer.")
+            Thread {
+                val t = Gut.solo(c)
+                Decir.say(c, if (t == null) "No encontré libro." else "Leí algo de " + t + ".")
+            }.start()
+            return true
+        }
+        if (w.startsWith("lee ")) {
+            val que = s.substringAfter(" ").trim()
+            if (que.isNotEmpty()) {
+                Decir.say(c, "Voy a leer " + que + ".")
+                Thread {
+                    val n = Gut.aprende(c, que)
+                    Decir.say(c, if (n == 0) "No encontré ese libro."
+                    else "Leí " + (n / 1000) + " mil letras.")
+                }.start()
+            }
+            return true
+        }
+        if (w.startsWith("que sabes de ")) {
+            val que = s.substringAfter(" de ").trim()
+            if (que.isNotEmpty()) {
+                Decir.say(c, Estudio.de(c, que) ?: "De eso todavía no sé nada.")
+            }
+            return true
+        }
+        if (w.startsWith("traduce ")) {
+            val que = s.substringAfter(" ").trim()
+            if (que.isNotEmpty()) {
+                Decir.say(c, "Traduzco.")
+                Thread {
+                    Decir.say(c, Estudio.traduce(c, que) ?: "No pude traducir eso.")
+                }.start()
+            }
+            return true
+        }
 
         val duda = Charla.responde(c, s)
         if (duda != null) {
