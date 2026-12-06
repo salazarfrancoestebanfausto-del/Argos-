@@ -78,7 +78,7 @@ object Estudio {
             cn.connectTimeout = 12000
             cn.readTimeout = 12000
             cn.setRequestProperty("User-Agent", "Argos/1.0")
-            val js = cn.inputStream().bufferedReader().use { it.readText() }
+            val js = cn.inputStream.bufferedReader().use { it.readText() }
             cn.disconnect()
             val trozos = JSONArray(js).getJSONArray(0)
             val sb = StringBuilder()
