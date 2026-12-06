@@ -47,6 +47,21 @@ object Loop {
         runCatching { Memoria.corregir(c, ultimoPkg, ultimaAccion) }
     }
 
+    fun castigar() {
+        val c = Hand.inst ?: return
+        if (ultimoId > 0L) {
+            runCatching { Diario.marca(c, ultimoId, -1, 0) }
+            ultimoId = 0L
+        }
+        if (ultimoObj.isNotEmpty()) {
+            vetados.add(ultimoObj)
+            runCatching { Valor.refuerza(c, ultimoCtx, ultimoObj, -3) }
+        }
+        runCatching { Hand.inst?.back() }
+        runCatching { Memoria.corregir(c, ultimoPkg, ultimaAccion) }
+        Decir.say(c, "Vale.")
+    }
+
     private fun vozOrden(c: Context, t: String): Boolean {
         val s = t.lowercase().trim()
         if (s.isBlank()) return false
