@@ -8,8 +8,8 @@ import java.util.Locale
 /**
  * Escuela. Estudia sola por campos y deja constancia de lo aprendido hoy.
  *
- * De dia va con cupo. De noche, con `suelta`, sin tope, para que la
- * pantalla apagada se aproveche.
+ * De dia va con cupo. De noche, con `suelta`, sin tope. Respeta los campos
+ * que se apaguen desde el panel.
  */
 object Escuela {
 
@@ -75,7 +75,9 @@ object Escuela {
     }
 
     private fun libre(c: Context): String? {
-        val todos = (CAMPOS + Libros.temas() + Gut.temas()).filter { !leido(c, it) }
+        val off = p(c).getStringSet("off", emptySet()) ?: emptySet<String>()
+        val todos = (CAMPOS + Libros.temas() + Gut.temas())
+            .filter { !leido(c, it) && !off.contains(it) }
         if (todos.isEmpty()) return null
         val tema = todos.random()
         val n = if (tema in Gut.temas()) Gut.aprende(c, tema) else Libros.aprende(c, tema)
