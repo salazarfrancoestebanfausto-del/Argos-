@@ -20,6 +20,12 @@ object Cerebro {
         Escuela.siToca(c)
         Noche.engancha(c)
 
+        if (w == "que te falta" || w == "que necesitas") {
+            val l = Reglas.huecos(c, 4)
+            return if (l.isEmpty()) "Nada. Tengo la red vacía."
+            else "Me falta saber de: " + l.joinToString(", ") + "."
+        }
+
         Abre.orden(c, w)?.let { return it }
 
         Escuela.orden(c, w)?.let { return it }
