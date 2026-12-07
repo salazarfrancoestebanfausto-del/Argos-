@@ -19,8 +19,8 @@ import java.io.File
 /**
  * Panel. La cocina de Argos.
  *
- * Diario y aprendizaje con adjuntos, barra de animo, que campos estudia y
- * guardado. Todo escribe en preferencias y en la carpeta de archivos.
+ * Cada apartado guarda lo suyo. Al cambiar de pestana y al salir se guarda
+ * todo, para no perder nada escrito.
  */
 class Panel : Activity() {
 
@@ -37,7 +37,8 @@ class Panel : Activity() {
     )
 
     private lateinit var caja: LinearLayout
-    private lateinit var ser: EditText
+    private var ser: EditText? = null
+    private var barras = HashMap<String, Int>()
 
     companion object {
         fun mostrar(c: Context) {
@@ -67,10 +68,10 @@ class Panel : Activity() {
 
         val fila = LinearLayout(this)
         fila.orientation = LinearLayout.HORIZONTAL
-        fila.addView(boton("Diario") { pintaDiario() })
-        fila.addView(boton("Ánimo") { pintaAnimo() })
-        fila.addView(boton("Mente") { pintaMente() })
-        fila.addView(boton("Guardar") { pintaGuardar() })
+        fila.addView(boton("Diario") { guardaTodo(); pintaDiario() })
+        fila.addView(boton("Ánimo") { guardaTodo(); pintaAnimo() })
+        fila.addView(boton("Mente") { guardaTodo(); pintaMente() })
+        fila.addView(boton("Guardar") { guardaTodo(); pintaGuardar() })
         raiz.addView(fila)
 
         val scroll = ScrollView(this)
@@ -82,6 +83,28 @@ class Panel : Activity() {
 
         setContentView(raiz)
         pintaDiario()
+    }
+
+    override fun onPause() {
+        guardaTodo()
+        super.onPause()
+    }
+
+    private fun guardaTodo() {
+        guardaDiario()
+        guardaAnimo()
+    }
+
+    private fun guardaDiario() {
+        val v = ser ?: return
+        p("ser").edit().putString("texto", v.text.toString()).apply()
+    }
+
+    private fun guardaAnimo() {
+        if (barras.isEmpty()) return
+        val e = p("ser").edit()
+        for ((k, v) in barras) e.putInt(k, v)
+        e.apply()
     }
 
     private fun boton(t: String, accion: () -> Unit): Button {
@@ -113,14 +136,20 @@ class Panel : Activity() {
     private fun pintaDiario() {
         caja.removeAllViews()
         caja.addView(etiqueta("Quién es ella. Escribe y guarda.", cian))
-        ser = EditText(this)
-        ser.setText(p("ser").getString("texto", ""))
-        ser.setTextColor(Color.WHITE)
-        ser.textSize = 13f
-        ser.minLines = 8
-        ser.background = cajaDe(gris, 16)
-        ser.setPadding(18, 18, 18, 18)
-        caja.addView(ser, LinearLayout.LayoutParams(-1, -2))
+        val e = EditText(this)
+        e.setText(p("ser").getString("texto", ""))
+        e.setTextColor(Color.WHITE)
+        e.textSize = 13f
+        e.minLines = 8
+        e.background = cajaDe(gris, 16)
+        e.setPadding(18, 18, 18, 18)
+        caja.addView(e, LinearLayout.LayoutParams(-1, -2))
+        ser = e
+
+        caja.addView(boton("Guardar diario") {
+            guardaDiario()
+            Toast.makeText(this, "Diario guardado.", Toast.LENGTH_SHORT).show()
+        })
 
         caja.addView(etiqueta("Aprendizaje: adjuntos", cian))
         val adj = p("ser").getStringSet("adj", emptySet()) ?: emptySet()
@@ -150,7 +179,7 @@ class Panel : Activity() {
             val dir = File(filesDir, "ser")
             dir.mkdirs()
             val f = File(dir, "adj-" + System.currentTimeMillis() + ".bin")
-            contentResolver.openInputStream(u)!!.use { e -> f.outputStream().use { e.copyTo(it) } }
+            contentResolver.openInputStream(u)!!.use { x -> f.outputStream().use { x.copyTo(it) } }
             val set = HashSet(p("ser").getStringSet("adj", emptySet()) ?: emptySet<String>())
             set.add(f.name + " · " + (u.lastPathSegment ?: "archivo"))
             p("ser").edit().putStringSet("adj", set).apply()
@@ -160,25 +189,33 @@ class Panel : Activity() {
 
     private fun pintaAnimo() {
         caja.removeAllViews()
+        barras = HashMap()
         caja.addView(etiqueta("Cómo está. Mueve y guarda.", cian))
         barra("Cansancio", "animo_cans", 60)
         barra("Curiosidad", "animo_curio", 50)
         barra("Hambre", "animo_hambre", 30)
         barra("Genio", "animo_genio", 50)
+        caja.addView(boton("Guardar ánimo") {
+            guardaAnimo()
+            Toast.makeText(this, "Ánimo guardado.", Toast.LENGTH_SHORT).show()
+        })
     }
 
     private fun barra(t: String, clave: String, porDefecto: Int) {
         caja.addView(etiqueta(t, Color.WHITE, 12f))
         val s = SeekBar(this)
         s.max = 100
-        s.progress = p("ser").getInt(clave, porDefecto)
-        val v = etiqueta(s.progress.toString(), rosa, 12f)
+        val inicial = p("ser").getInt(clave, porDefecto)
+        s.progress = inicial
+        barras[clave] = inicial
+        val v = etiqueta(inicial.toString(), rosa, 12f)
         s.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, pr: Int, u: Boolean) {
                 v.text = pr.toString()
+                barras[clave] = pr
             }
             override fun onStartTrackingTouch(sb: SeekBar?) {}
-            override fun onStopTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) { guardaAnimo() }
         })
         caja.addView(s)
         caja.addView(v)
@@ -204,6 +241,8 @@ class Panel : Activity() {
             }
             caja.addView(c)
         }
+        caja.addView(etiqueta("Los campos se guardan solos al marcarlos.",
+            Color.LTGRAY, 12f))
     }
 
     private fun pintaGuardar() {
@@ -211,12 +250,12 @@ class Panel : Activity() {
         caja.addView(etiqueta("Guardar", cian))
         caja.addView(etiqueta("Escribe el diario y el ánimo en la app.", Color.LTGRAY, 12f))
         caja.addView(boton("Guardar todo") {
-            p("ser").edit().putString("texto", ser?.text?.toString() ?: "").apply()
+            guardaTodo()
             p("nina").edit()
                 .putInt("cansancio", p("ser").getInt("animo_cans", 60)).apply()
             Toast.makeText(this, "Guardado.", Toast.LENGTH_SHORT).show()
         })
-        caja.addView(etiqueta("Lo guardado manda en cuanto reabras Argos.",
+        caja.addView(etiqueta("Se guarda también al cambiar de pestaña y al salir.",
             Color.LTGRAY, 12f))
     }
 }
