@@ -19,6 +19,8 @@ object Cerebro {
 
         Escuela.siToca(c)
 
+        Abre.orden(c, w)?.let { return it }
+
         Escuela.orden(c, w)?.let { return it }
 
         return null
