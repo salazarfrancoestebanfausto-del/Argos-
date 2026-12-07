@@ -1,6 +1,7 @@
 package dev.tuyo.argos
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -37,6 +38,14 @@ class Panel : Activity() {
 
     private lateinit var caja: LinearLayout
     private lateinit var ser: EditText
+
+    companion object {
+        fun mostrar(c: Context) {
+            val i = Intent(c, Panel::class.java)
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { c.startActivity(i) }
+        }
+    }
 
     private fun p(n: String) = getSharedPreferences(n, 0)
 
