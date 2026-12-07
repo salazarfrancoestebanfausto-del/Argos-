@@ -104,20 +104,16 @@ object Escuela {
         }.start()
     }
 
-    /** Ordenes de estudio. Cierto si las atiende. */
-    fun orden(c: Context, w: String): Boolean {
+    /** Ordenes de estudio. Devuelve la frase, o nulo. */
+    fun orden(c: Context, w: String): String? {
         if (w == "estudia" || w == "estudia algo") {
-            Decir.say(c, "Me pongo a estudiar.")
             Thread {
                 val n = sesion(c)
                 Decir.say(c, if (n == 0) "Hoy ya estudié bastante." else hoy(c))
             }.start()
-            return true
+            return "Me pongo a estudiar."
         }
-        if (w == "que aprendiste hoy" || w == "que aprendiste") {
-            Decir.say(c, hoy(c))
-            return true
-        }
-        return false
+        if (w == "que aprendiste hoy" || w == "que aprendiste") return hoy(c)
+        return null
     }
 }
