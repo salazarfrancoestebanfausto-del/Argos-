@@ -49,8 +49,9 @@ object Nina {
 
             val v = Cuerpo(c) { x, y ->
                 lp?.let {
-                    it.x = x
-                    it.y = y
+                    val m2 = c.resources.displayMetrics
+                    it.x = x.coerceIn(0, m2.widthPixels - (d * ANCHO).toInt())
+                    it.y = y.coerceIn((d * 30).toInt(), m2.heightPixels - (d * ALTO).toInt())
                     runCatching { w.updateViewLayout(ventana, it) }
                 }
             }
@@ -491,20 +492,4 @@ object Nina {
                         if (duerme) {
                             acostar(false)
                         } else {
-                            val corto = System.currentTimeMillis() - abajo < 400
-                            if (corto) {
-                                toques++
-                                postDelayed({
-                                    if (toques == 1) alTocar?.invoke() else alDoble?.invoke()
-                                    toques = 0
-                                }, 260)
-                            }
-                        }
-                    }
-                }
-                MotionEvent.ACTION_CANCEL -> removeCallbacks(sostener)
-            }
-            return true
-        }
-    }
-}
+                            val corto = System.currentTimeMillis() - abajo < 4
