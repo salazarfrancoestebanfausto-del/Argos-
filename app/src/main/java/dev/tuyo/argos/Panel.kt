@@ -285,7 +285,8 @@ class Panel : Activity() {
             }
             override fun onStartTrackingTouch(sb: SeekBar?) {}
             override fun onStopTrackingTouch(sb: SeekBar?) {
-                p("nina").edit().putInt("cansancio", p("ser").getInt("animo_cans", 60)).apply()
+                p("nina").edit()
+                    .putInt("cansancio", p("ser").getInt("animo_cans", 60)).apply()
             }
         })
         padre.addView(filaT)
@@ -293,6 +294,19 @@ class Panel : Activity() {
     }
 
     private fun pintaMente() {
+        val tIA = tarjeta()
+        tIA.addView(titulo("BOCA DE VERDAD"))
+        val chk = CheckBox(this)
+        chk.text = "Usar modelo externo"
+        chk.setTextColor(Color.WHITE)
+        chk.isChecked = p("ser").getBoolean("ia", true)
+        chk.setOnCheckedChangeListener { _, v ->
+            p("ser").edit().putBoolean("ia", v).apply()
+        }
+        tIA.addView(chk)
+        tIA.addView(nota("Apagado, contesta solo con lo suyo."))
+        caja.addView(tIA)
+
         val t1 = tarjeta()
         t1.addView(titulo("EN QUÉ APRENDE"))
         val leidos = p("escuela").getStringSet("leido", emptySet())?.size ?: 0
@@ -316,6 +330,26 @@ class Panel : Activity() {
             t.addView(c)
             caja.addView(t)
         }
+
+        val tProf = tarjeta()
+        tProf.addView(titulo("PROFUNDIDAD DE DEDUCCIÓN"))
+        val sProf = SeekBar(this)
+        sProf.max = 5
+        val p0 = p("ser").getInt("prof", 3)
+        sProf.progress = (p0 - 1).coerceIn(0, 5)
+        val vProf = nota("$p0 saltos")
+        sProf.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, pr: Int, u: Boolean) {
+                vProf.text = (pr + 1).toString() + " saltos"
+                p("ser").edit().putInt("prof", pr + 1).apply()
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+        tProf.addView(sProf)
+        tProf.addView(vProf)
+        tProf.addView(nota("Más saltos, más encadena y más tarda."))
+        caja.addView(tProf)
 
         val t2 = tarjeta()
         t2.addView(titulo("TODO GUARDADO"))
