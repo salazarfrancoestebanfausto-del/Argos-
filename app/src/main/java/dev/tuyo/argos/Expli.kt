@@ -4,11 +4,9 @@ import android.content.Context
 
 /**
  * Salida del bucle. Antes de preguntar, investiga: lo que ya le explicaste,
- * lo que puede deducir, la enciclopedia, el modelo y la web. Solo si no hay
- * nada pregunta.
+ * lo que puede deducir, la enciclopedia, el modelo y la web.
  *
- * La pregunta se limpia antes de buscarla y todo lo que encuentra se
- * absorbe y se apunta en el dia.
+ * Version con avisos de diagnostico.
  */
 object Expli {
 
@@ -25,7 +23,6 @@ object Expli {
         "Entendido. No lo vuelvo a preguntar."
     )
 
-    /** Contesta sin molestar. Null si no hay nada. */
     fun busca(c: Context, frase: String): String? {
         val q = limpia(frase)
         if (q.length < 3) return null
@@ -36,20 +33,19 @@ object Expli {
 
         Reglas.responde(c, frase)?.let { return it }
 
-        if (!Saber.hayRed(c)) return null
+        if (!Saber.hayRed(c)) return "No tengo red ahora mismo."
 
         var r = Saber.responde(c, q)
         if (r == null && t != q) r = Saber.responde(c, t)
         if (r == null) r = Modelo.responde(c, q, null)
         if (r == null) r = Busca.texto(c, q)
-        if (r == null) return null
+        if (r == null) return "Busqué en tres sitios y no salió nada."
 
         Escuela.aprendi(c, t)
         Tema.guarda(c, t, r)
         return r
     }
 
-    /** Pregunta, ya sin nada que investigar. */
     fun pide(c: Context, frase: String): String {
         val t = Tema.terminoDe(limpia(frase))
         val n = Tema.veces(c, t)
@@ -57,7 +53,6 @@ object Expli {
         return PIDE[n.coerceAtMost(PIDE.size - 1)]
     }
 
-    /** Recibe tu explicacion del tema abierto, la aprende y la guarda. */
     fun recibe(c: Context, texto: String): String? {
         val t = Tema.pendiente(c) ?: return null
         if (texto.split(" ").size < 3) return null
