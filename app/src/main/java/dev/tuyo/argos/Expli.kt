@@ -4,10 +4,9 @@ import android.content.Context
 
 /**
  * Salida del bucle. Antes de preguntar, investiga: primero lo que ya le
- * explicaste, despues la red. Solo si no hay nada pregunta, y cambia de
- * frase segun cuantas veces fallo con eso.
+ * explicaste, despues la red. Solo si no hay nada pregunta.
  *
- * Si investiga y encuentra, no molesta. Si no encuentra, no finge: pregunta.
+ * La pregunta se limpia antes de buscarla: "dime que es X" se busca como X.
  */
 object Expli {
 
@@ -26,20 +25,27 @@ object Expli {
 
     /** Contesta sin molestar: memoria primero, red después. Null si no hay nada. */
     fun busca(c: Context, frase: String): String? {
-        val t = Tema.terminoDe(frase)
+        val q = limpia(frase)
+        if (q.length < 3) return null
+        val t = Tema.terminoDe(q)
         if (t.isBlank()) return null
 
         Tema.sabe(c, t)?.let { return "Me lo explicaste: " + recorta(it) }
 
         if (!Saber.hayRed(c)) return null
-        val r = Saber.responde(c, frase) ?: return null
+
+        var r = Saber.responde(c, q)
+        if (r == null && t != q) r = Saber.responde(c, t)
+        if (r == null) r = Busca.texto(c, q)
+        if (r == null) return null
+
         Tema.guarda(c, t, r)
         return r
     }
 
     /** Pregunta, ya sin nada que investigar. */
     fun pide(c: Context, frase: String): String {
-        val t = Tema.terminoDe(frase)
+        val t = Tema.terminoDe(limpia(frase))
         val n = Tema.veces(c, t)
         Tema.marca(c, t)
         return PIDE[n.coerceAtMost(PIDE.size - 1)]
@@ -54,6 +60,22 @@ object Expli {
         Tema.guarda(c, t, texto)
         Tema.limpia(c)
         return GRACIAS.random()
+    }
+
+    private fun limpia(t: String): String {
+        var s = t.lowercase()
+            .replace(Regex("[¿?¡!.,]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        for (p in listOf("dime ", "decime ", "explicame ", "cuentame ", "hablame de ",
+            "que sabes de ", "sabes de ", "que es ", "que son ", "que significa ",
+            "quien es ", "quien fue ", "sobre ")) {
+            if (s.startsWith(p)) {
+                s = s.substring(p.length).trim()
+                break
+            }
+        }
+        return s
     }
 
     private fun recorta(t: String): String =
