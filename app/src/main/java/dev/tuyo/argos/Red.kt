@@ -7,6 +7,9 @@ import java.net.URL
 object Red {
 
     private const val MAX = 400_000
+    private const val UA =
+        "Mozilla/5.0 (Linux; Android 15; Infinix X6728) AppleWebKit/537.36 " +
+            "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
     private var ultima = 0L
 
     fun baja(u: String): String? = runCatching {
@@ -17,7 +20,9 @@ object Red {
         val cn = URL(u).openConnection() as HttpURLConnection
         cn.connectTimeout = 12000
         cn.readTimeout = 18000
-        cn.setRequestProperty("User-Agent", "Argos/1 (app personal)")
+        cn.setRequestProperty("User-Agent", UA)
+        cn.setRequestProperty("Accept", "application/json, text/plain, */*")
+        cn.setRequestProperty("Accept-Language", "es")
         try {
             val t = cn.inputStream.bufferedReader().use { it.readText() }
             if (t.length > MAX) t.take(MAX) else t
