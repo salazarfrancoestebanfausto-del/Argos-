@@ -6,7 +6,7 @@ import android.database.sqlite.SQLiteOpenHelper
 
 /**
  * Reglas. Deduccion con tope, con confianza, contradiccion, transitividad,
- * analogia, huecos y explicacion de la cadena.
+ * analogia, huecos y preguntas propias.
  *
  * Si no alcanza, devuelve nulo y que otro pregunte fuera.
  */
@@ -56,9 +56,9 @@ object Reglas {
     private fun meteRegla(c: Context, a: String, b: String) {
         if (a.length < 2 || b.length < 2 || a == b) return
         runCatching {
-            d(c).rawQuery("SELECT 1 FROM r WHERE a = ? AND b = ? LIMIT 1", arrayOf(a, b))
-                .use { q -> if (q.moveToNext()) return }
-            d(c).execSQL("INSERT INTO r(a,b) VALUES(?,?)", arrayOf(a, b))
+            val ya = d(c).rawQuery("SELECT 1 FROM r WHERE a = ? AND b = ? LIMIT 1",
+                arrayOf(a, b)).use { q -> q.moveToNext() }
+            if (!ya) d(c).execSQL("INSERT INTO r(a,b) VALUES(?,?)", arrayOf(a, b))
         }
     }
 
@@ -167,6 +167,20 @@ object Reglas {
             l
         }
     }.getOrDefault(emptyList())
+
+    /** Una vez al dia, pregunta por un hueco de su red. */
+    fun preguntaSola(c: Context) {
+        val p = c.getSharedPreferences("reglas", 0)
+        val hoy = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US)
+            .format(java.util.Date())
+        if (p.getString("dia", "") == hoy) return
+        p.edit().putString("dia", hoy).apply()
+        val l = huecos(c, 3)
+        if (l.isEmpty()) return
+        val h = l.random()
+        Tema.marca(c, h)
+        Decir.say(c, "Me falta saber de " + h + ". ¿Me lo explicas?")
+    }
 
     /** Aprende hechos y reglas de un texto. */
     fun aprende(c: Context, texto: String) {
