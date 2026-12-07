@@ -10,21 +10,27 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Estudio propio. Decide que leer sin que se lo pidan, lleva cuenta de lo ya
- * leido, contesta "que sabes de" con lo que tenga y traduce.
+ * Estudio propio. Estudia sola, elige por campos, lleva cuenta de lo leido
+ * y deja escrito lo que aprendio hoy.
  *
  * El cupo diario existe para que no se coma los datos ni la bateria.
  */
 object Estudio {
 
     private const val PREFS = "estudio"
-    private const val TOPE_DIA = 2
+    private const val TOPE_DIA = 6
+
+    private val CAMPOS = listOf(
+        "programacion kotlin", "inteligencia artificial", "aritmetica",
+        "psicologia", "historia de la humanidad", "telefonos moviles",
+        "computadoras", "automoviles", "construccion de casas",
+        "electricidad", "redes", "bases de datos"
+    )
 
     private fun p(c: Context) = c.getSharedPreferences(PREFS, 0)
 
     private fun hoy(): String = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
 
-    /** Cuanto le queda hoy. */
     fun cupo(c: Context): Int {
         val q = p(c)
         if (q.getString("dia", "") != hoy()) return TOPE_DIA
@@ -46,17 +52,60 @@ object Estudio {
         p(c).edit().putStringSet("leido", s).apply()
     }
 
+    private fun apuntaHoy(c: Context, tema: String) {
+        val q = p(c)
+        val l = if (q.getString("hoyDia", "") == hoy())
+            (q.getString("hoy", "") ?: "").split("|").filter { it.isNotBlank() }.toMutableList()
+        else mutableListOf()
+        l.add(tema)
+        q.edit().putString("hoyDia", hoy()).putString("hoy", l.joinToString("|")).apply()
+    }
+
+    /** Lo que aprendio hoy, en una frase. */
+    fun hoy(c: Context): String {
+        val q = p(c)
+        if (q.getString("hoyDia", "") != hoy()) return "Hoy todavía no he estudiado nada."
+        val l = (q.getString("hoy", "") ?: "").split("|").filter { it.isNotBlank() }
+        if (l.isEmpty()) return "Hoy todavía no he estudiado nada."
+        return "Hoy aprendí de " + l.joinToString(", ") + "."
+    }
+
     /** Lee sola un tema nuevo, si le queda cupo. Devuelve el tema, o nulo. */
     fun solo(c: Context): String? {
         if (cupo(c) <= 0) return null
-        val todos = (Libros.temas() + Gut.temas()).filter { !leido(c, it) }
+        val todos = (CAMPOS + Libros.temas() + Gut.temas()).filter { !leido(c, it) }
         if (todos.isEmpty()) return null
         val tema = todos.random()
         val n = if (tema in Gut.temas()) Gut.aprende(c, tema) else Libros.aprende(c, tema)
         if (n == 0) return null
         apunta(c, tema)
+        apuntaHoy(c, tema)
         gasta(c)
         return tema
+    }
+
+    /** Varios temas seguidos. Devuelve cuantos salieron. */
+    fun sesion(c: Context): Int {
+        var n = 0
+        var vueltas = 0
+        while (cupo(c) > 0 && vueltas < 8) {
+            vueltas++
+            if (solo(c) == null) break
+            n++
+        }
+        return n
+    }
+
+    /** Una vez al dia, sin que se lo pidan. */
+    fun siToca(c: Context) {
+        val q = p(c)
+        if (q.getString("ultimo", "") == hoy()) return
+        if (cupo(c) <= 0) return
+        q.edit().putString("ultimo", hoy()).apply()
+        Thread {
+            val n = sesion(c)
+            if (n > 0) Decir.say(c, hoy(c))
+        }.start()
     }
 
     /** Lo que tenga sobre un tema. Nulo si no sabe nada. */
