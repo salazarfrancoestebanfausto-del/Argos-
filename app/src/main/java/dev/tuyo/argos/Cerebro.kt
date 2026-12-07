@@ -20,6 +20,9 @@ object Cerebro {
         Escuela.siToca(c)
         Noche.engancha(c)
         Reglas.preguntaSola(c)
+        Traba.siToca(c)
+
+        Traba.orden(c, w)?.let { return it }
 
         Ser.orden(c, w)?.let { return it }
 
