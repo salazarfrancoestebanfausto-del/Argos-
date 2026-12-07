@@ -57,6 +57,14 @@ object Escuela {
         q.edit().putString("hoyDia", hoy()).putString("hoy", l.joinToString("|")).apply()
     }
 
+    /** Anota algo aprendido fuera de la escuela. */
+    fun aprendi(c: Context, tema: String) {
+        val t = tema.trim()
+        if (t.isBlank()) return
+        apuntaHoy(c, t)
+        apunta(c, t)
+    }
+
     /** Lo que aprendio hoy, en una frase. */
     fun hoy(c: Context): String {
         val q = p(c)
