@@ -18,6 +18,7 @@ object Cerebro {
             .replace("ó", "o").replace("ú", "u")
 
         Escuela.siToca(c)
+        Noche.engancha(c)
 
         Abre.orden(c, w)?.let { return it }
 
