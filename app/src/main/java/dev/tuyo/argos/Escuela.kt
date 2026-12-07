@@ -8,8 +8,8 @@ import java.util.Locale
 /**
  * Escuela. Estudia sola por campos y deja constancia de lo aprendido hoy.
  *
- * Todo vive aqui: los campos, el cupo, el registro y la frase del dia.
- * Hacia fuera solo expone `orden` y `siToca`.
+ * De dia va con cupo. De noche, con `suelta`, sin tope, para que la
+ * pantalla apagada se aproveche.
  */
 object Escuela {
 
@@ -74,9 +74,7 @@ object Escuela {
         return "Hoy aprendí de " + l.joinToString(", ") + "."
     }
 
-    /** Un tema nuevo, si le queda cupo. Devuelve el tema, o nulo. */
-    fun solo(c: Context): String? {
-        if (cupo(c) <= 0) return null
+    private fun libre(c: Context): String? {
         val todos = (CAMPOS + Libros.temas() + Gut.temas()).filter { !leido(c, it) }
         if (todos.isEmpty()) return null
         val tema = todos.random()
@@ -84,11 +82,30 @@ object Escuela {
         if (n == 0) return null
         apunta(c, tema)
         apuntaHoy(c, tema)
-        gasta(c)
         return tema
     }
 
-    /** Varios temas seguidos. Devuelve cuantos salieron. */
+    /** Un tema con cupo de dia. */
+    fun solo(c: Context): String? {
+        if (cupo(c) <= 0) return null
+        val t = libre(c) ?: return null
+        gasta(c)
+        return t
+    }
+
+    /** Estudia sin tope, para la noche. Devuelve cuantos salieron. */
+    fun suelta(c: Context, tope: Int): Int {
+        var n = 0
+        var v = 0
+        while (v < tope) {
+            v++
+            if (libre(c) == null) break
+            n++
+        }
+        return n
+    }
+
+    /** Varios temas con el cupo del dia. */
     fun sesion(c: Context): Int {
         var n = 0
         var vueltas = 0
