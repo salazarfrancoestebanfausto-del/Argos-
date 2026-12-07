@@ -45,6 +45,14 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".Panel" android:exported="true"
+            android:label="Panel de Argos">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+
         <service android:name=".Overlay" android:exported="false"
             android:foregroundServiceType="mediaProjection|microphone"/>
 
