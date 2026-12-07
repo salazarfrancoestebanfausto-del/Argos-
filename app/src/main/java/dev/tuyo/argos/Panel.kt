@@ -6,6 +6,9 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.Gravity
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
@@ -19,15 +22,17 @@ import java.io.File
 /**
  * Panel. La cocina de Argos.
  *
- * Cada apartado guarda lo suyo. Al cambiar de pestana y al salir se guarda
- * todo, para no perder nada escrito.
+ * Todo se guarda al escribir y al mover, sin botones de por medio. Las
+ * pestanas marcan donde estas y el boton de cerrar sale al inicio.
  */
 class Panel : Activity() {
 
-    private val fondo = 0xFF0E1216.toInt()
+    private val fondo = 0xFF0B0F14.toInt()
+    private val tarjeta = 0xFF161D27.toInt()
     private val cian = 0xFF22D3EE.toInt()
     private val rosa = 0xFFFF8AD0.toInt()
     private val gris = 0xFF232B36.toInt()
+    private val tenue = 0xFF8A97A8.toInt()
 
     private val CAMPOS = listOf(
         "programacion kotlin", "inteligencia artificial", "aritmetica",
@@ -37,8 +42,8 @@ class Panel : Activity() {
     )
 
     private lateinit var caja: LinearLayout
-    private var ser: EditText? = null
-    private var barras = HashMap<String, Int>()
+    private lateinit var fila: LinearLayout
+    private var actual = "diario"
 
     companion object {
         fun mostrar(c: Context) {
@@ -57,65 +62,77 @@ class Panel : Activity() {
         val raiz = LinearLayout(this)
         raiz.orientation = LinearLayout.VERTICAL
         raiz.setBackgroundColor(fondo)
-        raiz.setPadding(28, 40, 28, 28)
+        raiz.setPadding(24, 36, 24, 20)
+
+        val cabecera = LinearLayout(this)
+        cabecera.orientation = LinearLayout.HORIZONTAL
+        cabecera.gravity = Gravity.CENTER_VERTICAL
 
         val titulo = TextView(this)
         titulo.text = "ARGOS"
-        titulo.setTextColor(cian)
-        titulo.textSize = 15f
-        titulo.setPadding(0, 0, 0, 20)
-        raiz.addView(titulo)
+        titulo.setTextColor(rosa)
+        titulo.textSize = 17f
+        titulo.letterSpacing = 0.25f
+        cabecera.addView(titulo, LinearLayout.LayoutParams(0, -2, 1f))
 
-        val fila = LinearLayout(this)
+        val cerrar = TextView(this)
+        cerrar.text = "Cerrar"
+        cerrar.setTextColor(tenue)
+        cerrar.textSize = 13f
+        cerrar.setPadding(18, 10, 18, 10)
+        cerrar.background = cajaDe(gris, 20)
+        cerrar.setOnClickListener { finish() }
+        cabecera.addView(cerrar)
+
+        raiz.addView(cabecera)
+
+        fila = LinearLayout(this)
         fila.orientation = LinearLayout.HORIZONTAL
-        fila.addView(boton("Diario") { guardaTodo(); pintaDiario() })
-        fila.addView(boton("Ánimo") { guardaTodo(); pintaAnimo() })
-        fila.addView(boton("Mente") { guardaTodo(); pintaMente() })
-        fila.addView(boton("Guardar") { guardaTodo(); pintaGuardar() })
+        fila.setPadding(0, 20, 0, 6)
+        fila.addView(pestana("Diario", "diario"))
+        fila.addView(pestana("Ánimo", "animo"))
+        fila.addView(pestana("Mente", "mente"))
         raiz.addView(fila)
 
         val scroll = ScrollView(this)
         caja = LinearLayout(this)
         caja.orientation = LinearLayout.VERTICAL
-        caja.setPadding(0, 24, 0, 24)
+        caja.setPadding(0, 14, 0, 30)
         scroll.addView(caja)
         raiz.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
         setContentView(raiz)
-        pintaDiario()
+        pinta()
     }
 
-    override fun onPause() {
-        guardaTodo()
-        super.onPause()
+    private fun pestana(t: String, clave: String): TextView {
+        val v = TextView(this)
+        v.text = t
+        v.textSize = 12f
+        v.setPadding(0, 12, 0, 12)
+        v.gravity = Gravity.CENTER
+        v.setOnClickListener {
+            actual = clave
+            pinta()
+        }
+        v.layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(3, 0, 3, 0) }
+        v.tag = clave
+        return v
     }
 
-    private fun guardaTodo() {
-        guardaDiario()
-        guardaAnimo()
-    }
-
-    private fun guardaDiario() {
-        val v = ser ?: return
-        p("ser").edit().putString("texto", v.text.toString()).apply()
-    }
-
-    private fun guardaAnimo() {
-        if (barras.isEmpty()) return
-        val e = p("ser").edit()
-        for ((k, v) in barras) e.putInt(k, v)
-        e.apply()
-    }
-
-    private fun boton(t: String, accion: () -> Unit): Button {
-        val b = Button(this)
-        b.text = t
-        b.textSize = 12f
-        b.setTextColor(cian)
-        b.background = cajaDe(gris, 18)
-        b.setOnClickListener { accion() }
-        b.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-        return b
+    private fun pinta() {
+        for (i in 0 until fila.childCount) {
+            val v = fila.getChildAt(i) as TextView
+            val sel = v.tag == actual
+            v.background = cajaDe(if (sel) rosa else gris, 20)
+            v.setTextColor(if (sel) fondo else tenue)
+        }
+        caja.removeAllViews()
+        when (actual) {
+            "diario" -> pintaDiario()
+            "animo" -> pintaAnimo()
+            else -> pintaMente()
+        }
     }
 
     private fun cajaDe(color: Int, radio: Int): GradientDrawable =
@@ -124,44 +141,85 @@ class Panel : Activity() {
             cornerRadius = radio.toFloat()
         }
 
-    private fun etiqueta(t: String, color: Int = Color.WHITE, tam: Float = 13f): TextView {
+    private fun tarjeta(): LinearLayout {
+        val t = LinearLayout(this)
+        t.orientation = LinearLayout.VERTICAL
+        t.background = cajaDe(tarjeta, 22)
+        t.setPadding(20, 18, 20, 18)
+        val lp = LinearLayout.LayoutParams(-1, -2)
+        lp.setMargins(0, 10, 0, 10)
+        t.layoutParams = lp
+        return t
+    }
+
+    private fun titulo(t: String): TextView {
         val v = TextView(this)
         v.text = t
-        v.setTextColor(color)
-        v.textSize = tam
-        v.setPadding(0, 14, 0, 8)
+        v.setTextColor(cian)
+        v.textSize = 12f
+        v.letterSpacing = 0.15f
+        v.setPadding(0, 0, 0, 10)
+        return v
+    }
+
+    private fun nota(t: String): TextView {
+        val v = TextView(this)
+        v.text = t
+        v.setTextColor(tenue)
+        v.textSize = 12f
+        v.setPadding(0, 6, 0, 0)
         return v
     }
 
     private fun pintaDiario() {
-        caja.removeAllViews()
-        caja.addView(etiqueta("Quién es ella. Escribe y guarda.", cian))
+        val t1 = tarjeta()
+        t1.addView(titulo("QUIÉN ES ELLA"))
         val e = EditText(this)
         e.setText(p("ser").getString("texto", ""))
         e.setTextColor(Color.WHITE)
+        e.setHintTextColor(tenue)
+        e.hint = "Escribe aquí cómo es, cómo habla y qué le gusta."
         e.textSize = 13f
-        e.minLines = 8
-        e.background = cajaDe(gris, 16)
-        e.setPadding(18, 18, 18, 18)
-        caja.addView(e, LinearLayout.LayoutParams(-1, -2))
-        ser = e
-
-        caja.addView(boton("Guardar diario") {
-            guardaDiario()
-            Toast.makeText(this, "Diario guardado.", Toast.LENGTH_SHORT).show()
+        e.minLines = 7
+        e.background = null
+        e.addTextChangedListener(object : TextWatcher {
+            override fun afterTextChanged(s: Editable?) {
+                p("ser").edit().putString("texto", s?.toString() ?: "").apply()
+            }
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
         })
+        t1.addView(e, LinearLayout.LayoutParams(-1, -2))
+        t1.addView(nota("Se guarda solo mientras escribes."))
+        caja.addView(t1)
 
-        caja.addView(etiqueta("Aprendizaje: adjuntos", cian))
+        val t2 = tarjeta()
+        t2.addView(titulo("ADJUNTOS DE APRENDIZAJE"))
         val adj = p("ser").getStringSet("adj", emptySet()) ?: emptySet()
-        caja.addView(etiqueta(
-            if (adj.isEmpty()) "Nada adjunto." else adj.joinToString("\n"), Color.LTGRAY, 12f))
+        t2.addView(nota(if (adj.isEmpty()) "Nada adjunto." else adj.joinToString("\n")))
 
-        caja.addView(boton("Adjuntar archivo") { elige() })
-        caja.addView(boton("Borrar adjuntos") {
+        val bAdj = Button(this)
+        bAdj.text = "Adjuntar archivo"
+        bAdj.setTextColor(cian)
+        bAdj.textSize = 12f
+        bAdj.background = cajaDe(gris, 18)
+        bAdj.setOnClickListener { elige() }
+        val lp = LinearLayout.LayoutParams(-1, -2)
+        lp.setMargins(0, 12, 0, 6)
+        t2.addView(bAdj, lp)
+
+        val bBorrar = Button(this)
+        bBorrar.text = "Borrar adjuntos"
+        bBorrar.setTextColor(tenue)
+        bBorrar.textSize = 12f
+        bBorrar.background = cajaDe(gris, 18)
+        bBorrar.setOnClickListener {
             File(filesDir, "ser").deleteRecursively()
             p("ser").edit().putStringSet("adj", emptySet()).apply()
-            pintaDiario()
-        })
+            pinta()
+        }
+        t2.addView(bBorrar, LinearLayout.LayoutParams(-1, -2))
+        caja.addView(t2)
     }
 
     private fun elige() {
@@ -184,78 +242,95 @@ class Panel : Activity() {
             set.add(f.name + " · " + (u.lastPathSegment ?: "archivo"))
             p("ser").edit().putStringSet("adj", set).apply()
         }
-        pintaDiario()
+        pinta()
     }
 
     private fun pintaAnimo() {
-        caja.removeAllViews()
-        barras = HashMap()
-        caja.addView(etiqueta("Cómo está. Mueve y guarda.", cian))
-        barra("Cansancio", "animo_cans", 60)
-        barra("Curiosidad", "animo_curio", 50)
-        barra("Hambre", "animo_hambre", 30)
-        barra("Genio", "animo_genio", 50)
-        caja.addView(boton("Guardar ánimo") {
-            guardaAnimo()
-            Toast.makeText(this, "Ánimo guardado.", Toast.LENGTH_SHORT).show()
-        })
+        val t = tarjeta()
+        t.addView(titulo("CÓMO ESTÁ"))
+        barra(t, "Cansancio", "animo_cans", 60)
+        barra(t, "Curiosidad", "animo_curio", 50)
+        barra(t, "Hambre", "animo_hambre", 30)
+        barra(t, "Genio", "animo_genio", 50)
+        t.addView(nota("Se guarda al soltar cada barra."))
+        caja.addView(t)
     }
 
-    private fun barra(t: String, clave: String, porDefecto: Int) {
-        caja.addView(etiqueta(t, Color.WHITE, 12f))
+    private fun barra(padre: LinearLayout, t: String, clave: String, porDefecto: Int) {
+        val filaT = LinearLayout(this)
+        filaT.orientation = LinearLayout.HORIZONTAL
+        filaT.setPadding(0, 12, 0, 0)
+
+        val nombre = TextView(this)
+        nombre.text = t
+        nombre.setTextColor(Color.WHITE)
+        nombre.textSize = 13f
+        filaT.addView(nombre, LinearLayout.LayoutParams(0, -2, 1f))
+
+        val valor = TextView(this)
+        valor.setTextColor(rosa)
+        valor.textSize = 13f
+        filaT.addView(valor)
+
         val s = SeekBar(this)
         s.max = 100
         val inicial = p("ser").getInt(clave, porDefecto)
         s.progress = inicial
-        barras[clave] = inicial
-        val v = etiqueta(inicial.toString(), rosa, 12f)
+        valor.text = inicial.toString()
+
         s.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, pr: Int, u: Boolean) {
-                v.text = pr.toString()
-                barras[clave] = pr
+                valor.text = pr.toString()
+                p("ser").edit().putInt(clave, pr).apply()
             }
             override fun onStartTrackingTouch(sb: SeekBar?) {}
-            override fun onStopTrackingTouch(sb: SeekBar?) { guardaAnimo() }
+            override fun onStopTrackingTouch(sb: SeekBar?) {
+                p("nina").edit().putInt("cansancio", p("ser").getInt("animo_cans", 60)).apply()
+            }
         })
-        caja.addView(s)
-        caja.addView(v)
+        padre.addView(filaT)
+        padre.addView(s)
     }
 
     private fun pintaMente() {
-        caja.removeAllViews()
-        caja.addView(etiqueta("En qué aprende. Marca los campos que sí.", cian))
+        val t1 = tarjeta()
+        t1.addView(titulo("EN QUÉ APRENDE"))
         val leidos = p("escuela").getStringSet("leido", emptySet())?.size ?: 0
-        caja.addView(etiqueta("Temas aprendidos: $leidos", rosa, 12f))
-        caja.addView(etiqueta(Escuela.hoy(this), Color.LTGRAY, 12f))
+        t1.addView(nota("Temas aprendidos: $leidos"))
+        t1.addView(nota(Escuela.hoy(this)))
+        caja.addView(t1)
 
         val off = p("escuela").getStringSet("off", emptySet()) ?: emptySet()
         for (campo in CAMPOS) {
+            val t = tarjeta()
             val c = CheckBox(this)
             c.text = campo
             c.setTextColor(Color.WHITE)
+            c.textSize = 13f
             c.isChecked = !off.contains(campo)
             c.setOnCheckedChangeListener { _, marcado ->
                 val s = HashSet(p("escuela").getStringSet("off", emptySet()) ?: emptySet<String>())
                 if (marcado) s.remove(campo) else s.add(campo)
                 p("escuela").edit().putStringSet("off", s).apply()
             }
-            caja.addView(c)
+            t.addView(c)
+            caja.addView(t)
         }
-        caja.addView(etiqueta("Los campos se guardan solos al marcarlos.",
-            Color.LTGRAY, 12f))
-    }
 
-    private fun pintaGuardar() {
-        caja.removeAllViews()
-        caja.addView(etiqueta("Guardar", cian))
-        caja.addView(etiqueta("Escribe el diario y el ánimo en la app.", Color.LTGRAY, 12f))
-        caja.addView(boton("Guardar todo") {
-            guardaTodo()
+        val t2 = tarjeta()
+        t2.addView(titulo("TODO GUARDADO"))
+        val b = Button(this)
+        b.text = "Guardar y cerrar"
+        b.setTextColor(fondo)
+        b.textSize = 12f
+        b.background = cajaDe(rosa, 18)
+        b.setOnClickListener {
             p("nina").edit()
                 .putInt("cansancio", p("ser").getInt("animo_cans", 60)).apply()
             Toast.makeText(this, "Guardado.", Toast.LENGTH_SHORT).show()
-        })
-        caja.addView(etiqueta("Se guarda también al cambiar de pestaña y al salir.",
-            Color.LTGRAY, 12f))
+            finish()
+        }
+        t2.addView(b, LinearLayout.LayoutParams(-1, -2))
+        caja.addView(t2)
     }
 }
