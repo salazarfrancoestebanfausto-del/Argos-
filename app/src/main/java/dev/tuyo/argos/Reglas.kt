@@ -5,11 +5,10 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /**
- * Reglas. Encadenamiento hacia atras con tope de profundidad.
+ * Reglas. Deduccion con tope, con confianza, contradiccion, transitividad,
+ * analogia, huecos y explicacion de la cadena.
  *
- * Guarda hechos y reglas del tipo "si A entonces B". Para probar algo,
- * busca reglas que lleven a ello y prueba sus condiciones. Si se agota el
- * tope, devuelve nulo y que otro pregunte fuera.
+ * Si no alcanza, devuelve nulo y que otro pregunte fuera.
  */
 object Reglas {
 
@@ -41,6 +40,9 @@ object Reglas {
             .replace(Regex("\\s+"), " ")
             .trim()
 
+    private fun negado(t: String): String =
+        if (t.startsWith("no ")) t.removePrefix("no ") else "no " + t
+
     private fun tiene(c: Context, t: String): Boolean = runCatching {
         d(c).rawQuery("SELECT 1 FROM h WHERE t = ? LIMIT 1", arrayOf(t))
             .use { q -> q.moveToNext() }
@@ -48,14 +50,14 @@ object Reglas {
 
     private fun meteHecho(c: Context, t: String) {
         if (t.length < 2) return
-        runCatching {
-            d(c).execSQL("INSERT OR IGNORE INTO h(t) VALUES(?)", arrayOf(t))
-        }
+        runCatching { d(c).execSQL("INSERT OR IGNORE INTO h(t) VALUES(?)", arrayOf(t)) }
     }
 
     private fun meteRegla(c: Context, a: String, b: String) {
-        if (a.length < 2 || b.length < 2) return
+        if (a.length < 2 || b.length < 2 || a == b) return
         runCatching {
+            d(c).rawQuery("SELECT 1 FROM r WHERE a = ? AND b = ? LIMIT 1", arrayOf(a, b))
+                .use { q -> if (q.moveToNext()) return }
             d(c).execSQL("INSERT INTO r(a,b) VALUES(?,?)", arrayOf(a, b))
         }
     }
@@ -67,6 +69,18 @@ object Reglas {
             l
         }
     }.getOrDefault(emptyList())
+
+    /** Cuantos hechos distintos respaldan algo. Tope cinco. */
+    private fun apoyos(c: Context, meta: String, prof: Int, vistos: HashSet<String>): Int {
+        if (tiene(c, meta)) return 1
+        if (prof <= 0 || !vistos.add(meta)) return 0
+        var n = 0
+        for (a in hacia(c, meta)) {
+            n += apoyos(c, a, prof - 1, vistos)
+            if (n >= 5) return 5
+        }
+        return n
+    }
 
     private fun deriva(c: Context, meta: String, prof: Int, usadas: MutableList<String>): Boolean {
         if (tiene(c, meta)) return true
@@ -80,7 +94,39 @@ object Reglas {
         return false
     }
 
-    /** Contesta si puede encadenar. Nulo si no alcanza. */
+    /** Une cadenas de dos saltos en una regla directa. */
+    fun cierra(c: Context) {
+        runCatching {
+            val n = d(c).rawQuery("SELECT COUNT(*) FROM r", null).use { q ->
+                if (q.moveToNext()) q.getInt(0) else 0
+            }
+            if (n > 2500) return
+            val pares = ArrayList<Pair<String, String>>()
+            d(c).rawQuery("SELECT a,b FROM r LIMIT 400", null).use { q ->
+                while (q.moveToNext()) pares.add(q.getString(0) to q.getString(1))
+            }
+            for ((a, b) in pares) {
+                for ((b2, c2) in pares) {
+                    if (b == b2 && a != c2) meteRegla(c, a, c2)
+                }
+            }
+        }
+    }
+
+    /** Por parecido: mismo final de frase en algo ya sabido. */
+    private fun analogia(c: Context, meta: String): String? {
+        val cola = meta.split(" ").lastOrNull { it.length > 3 } ?: return null
+        val par = runCatching {
+            d(c).rawQuery("SELECT t FROM h WHERE t LIKE ? AND t != ? LIMIT 1",
+                arrayOf("%" + cola, meta)).use { q ->
+                if (q.moveToNext()) q.getString(0) else null
+            }
+        }.getOrNull() ?: return null
+        meteRegla(c, par, meta)
+        return par
+    }
+
+    /** Contesta. Null si no alcanza. */
     fun responde(c: Context, pregunta: String): String? {
         val p = limpia(pregunta)
         val meta = when {
@@ -93,10 +139,34 @@ object Reglas {
 
         val prof = c.getSharedPreferences("ser", 0).getInt("prof", 3).coerceIn(1, TOPE)
         val usadas = ArrayList<String>()
-        if (!deriva(c, meta, prof, usadas)) return null
-        if (usadas.isEmpty()) return "Sí. " + meta + " ya lo tenía."
-        return "Sí: " + usadas.reversed().joinToString(", ") + "."
+        var porParecido: String? = null
+
+        if (!deriva(c, meta, prof, usadas)) {
+            porParecido = analogia(c, meta)
+            if (porParecido == null || !deriva(c, meta, prof, usadas)) return null
+        }
+
+        val n = apoyos(c, meta, prof, HashSet())
+        val choca = runCatching { tiene(c, negado(meta)) }.getOrDefault(false)
+
+        val creencia = if (n >= 2) "Sí" else "Creo que sí"
+        val parecido = if (porParecido != null) " por parecido con " + porParecido else ""
+        val choque = if (choca) " Aunque también tengo lo contrario." else ""
+
+        if (usadas.isEmpty()) return creencia + ". " + meta + parecido + "." + choque
+        return creencia + ": " + usadas.reversed().joinToString(", ") + parecido + "." + choque
     }
+
+    /** Cosas que necesita y no tiene, para preguntarse sola. */
+    fun huecos(c: Context, n: Int): List<String> = runCatching {
+        d(c).rawQuery(
+            "SELECT DISTINCT a FROM r WHERE a NOT IN (SELECT t FROM h) LIMIT ?",
+            arrayOf(n.toString())).use { q ->
+            val l = ArrayList<String>()
+            while (q.moveToNext()) q.getString(0)?.let { l.add(it) }
+            l
+        }
+    }.getOrDefault(emptyList())
 
     /** Aprende hechos y reglas de un texto. */
     fun aprende(c: Context, texto: String) {
@@ -112,6 +182,7 @@ object Reglas {
             meteHecho(c, b)
             meteRegla(c, a, b)
         }
+        cierra(c)
     }
 
     fun olvidar(c: Context) {
