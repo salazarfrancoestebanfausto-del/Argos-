@@ -39,7 +39,7 @@ object Expli {
         if (r == null && t != q) r = Saber.responde(c, t)
         if (r == null) r = Modelo.responde(c, q, null)
         if (r == null) r = Busca.texto(c, q)
-        if (r == null) return "Busqué en tres sitios y no salió nada."
+        if (r == null) return "Busqué y nada. " + Red.ultimo
 
         Escuela.aprendi(c, t)
         Tema.guarda(c, t, r)
