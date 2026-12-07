@@ -7,6 +7,8 @@ import android.content.Context
  *
  * Antes de preguntar investiga: lo que ya le explicaste y luego la red.
  * Solo si no hay nada pregunta, con frase distinta cada vez.
+ *
+ * Las ordenes nuevas pasan por Cerebro.
  */
 object Charla {
 
@@ -64,6 +66,8 @@ object Charla {
         if (s.split(" ").firstOrNull() !in ORDENES) {
             Expli.recibe(c, s)?.let { return it }
         }
+
+        Cerebro.atiende(c, s)?.let { return it }
 
         val corto = s.split(" ").size <= 5
         val pregunta = t.contains("?")
