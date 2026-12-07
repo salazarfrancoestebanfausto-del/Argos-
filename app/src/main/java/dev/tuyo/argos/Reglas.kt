@@ -6,7 +6,7 @@ import android.database.sqlite.SQLiteOpenHelper
 
 /**
  * Reglas. Deduccion con tope, con confianza, contradiccion, transitividad,
- * analogia, huecos y preguntas propias.
+ * analogia, huecos, preguntas propias y respuestas por definicion.
  *
  * Si no alcanza, devuelve nulo y que otro pregunte fuera.
  */
@@ -126,9 +126,28 @@ object Reglas {
         return par
     }
 
+    /** Lo que tenga sobre algo, un salto y medio. */
+    private fun queEs(c: Context, x: String): String? {
+        val b = runCatching {
+            d(c).rawQuery("SELECT b FROM r WHERE a = ? LIMIT 1", arrayOf(x))
+                .use { q -> if (q.moveToNext()) q.getString(0) else null }
+        }.getOrNull() ?: return null
+        val b2 = runCatching {
+            d(c).rawQuery("SELECT b FROM r WHERE a = ? LIMIT 1", arrayOf(b))
+                .use { q -> if (q.moveToNext()) q.getString(0) else null }
+        }.getOrNull()
+        return if (b2 != null) "$x es $b, y $b es $b2." else "$x es $b."
+    }
+
     /** Contesta. Null si no alcanza. */
     fun responde(c: Context, pregunta: String): String? {
         val p = limpia(pregunta)
+
+        if (p.startsWith("que es ") || p.startsWith("quien es ") || p.startsWith("que son ")) {
+            val x = p.substringAfter(" ").trim()
+            if (x.length >= 3) queEs(c, x)?.let { return "Creo que " + it }
+        }
+
         val meta = when {
             p.startsWith("es cierto que ") -> p.removePrefix("es cierto que ")
             p.startsWith("por que ") -> p.removePrefix("por que ")
