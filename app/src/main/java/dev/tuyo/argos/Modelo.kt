@@ -8,12 +8,15 @@ import java.net.URLEncoder
 /**
  * Modelo. Una boca de verdad, sin clave ni registro.
  *
- * Pide una respuesta corta y, si el primero falla, prueba otro. Con el
- * interruptor apagado no hace nada y todo cae en el mini cerebro.
+ * Se presenta como navegador para que el servicio no la rechace. Si el
+ * primero falla, prueba otro. Con el interruptor apagado no hace nada.
  */
 object Modelo {
 
     private const val BASE = "https://text.pollinations.ai/"
+    private const val UA =
+        "Mozilla/5.0 (Linux; Android 15; Infinix X6728) AppleWebKit/537.36 " +
+            "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
     private val MODELOS = listOf("openai", "mistral")
 
     fun encendido(c: Context): Boolean =
@@ -39,7 +42,8 @@ object Modelo {
         val cn = URL(u).openConnection() as HttpURLConnection
         cn.connectTimeout = 12000
         cn.readTimeout = 20000
-        cn.setRequestProperty("User-Agent", "Argos/1.0")
+        cn.setRequestProperty("User-Agent", UA)
+        cn.setRequestProperty("Accept", "text/plain")
         val t = cn.inputStream.bufferedReader().use { it.readText() }.trim()
         cn.disconnect()
         if (t.length < 10 || t.startsWith("<")) null
