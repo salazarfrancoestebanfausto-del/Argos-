@@ -3,8 +3,9 @@ package dev.tuyo.argos
 import android.content.Context
 
 /**
- * Salida del bucle. Antes de preguntar, investiga: primero lo que ya le
- * explicaste, despues la red. Solo si no hay nada pregunta.
+ * Salida del bucle. Antes de preguntar, investiga: lo que ya le explicaste,
+ * lo que puede deducir, la enciclopedia, el modelo y la web. Solo si no hay
+ * nada pregunta.
  *
  * La pregunta se limpia antes de buscarla y todo lo que encuentra se
  * absorbe y se apunta en el dia.
@@ -24,7 +25,7 @@ object Expli {
         "Entendido. No lo vuelvo a preguntar."
     )
 
-    /** Contesta sin molestar: memoria primero, red después. Null si no hay nada. */
+    /** Contesta sin molestar. Null si no hay nada. */
     fun busca(c: Context, frase: String): String? {
         val q = limpia(frase)
         if (q.length < 3) return null
@@ -33,17 +34,14 @@ object Expli {
 
         Tema.sabe(c, t)?.let { return "Me lo explicaste: " + recorta(it) }
 
+        Reglas.responde(c, frase)?.let { return it }
+
         if (!Saber.hayRed(c)) return null
 
         var r = Saber.responde(c, q)
         if (r == null && t != q) r = Saber.responde(c, t)
-        if (r == null) {
-            val web = Busca.texto(c, q)
-            if (web != null) {
-                Lengua.mete(c, web)
-                r = web
-            }
-        }
+        if (r == null) r = Modelo.responde(c, q, null)
+        if (r == null) r = Busca.texto(c, q)
         if (r == null) return null
 
         Escuela.aprendi(c, t)
@@ -65,6 +63,7 @@ object Expli {
         if (texto.split(" ").size < 3) return null
         Lengua.absorbe(c, texto)
         Lengua.mete(c, texto)
+        Reglas.aprende(c, texto)
         Tema.guarda(c, t, texto)
         Tema.limpia(c)
         return GRACIAS.random()
