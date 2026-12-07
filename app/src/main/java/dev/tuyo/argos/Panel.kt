@@ -27,6 +27,14 @@ class Panel : Activity() {
     private val cian = 0xFF22D3EE.toInt()
     private val rosa = 0xFFFF8AD0.toInt()
     private val gris = 0xFF232B36.toInt()
+
+    private val CAMPOS = listOf(
+        "programacion kotlin", "inteligencia artificial", "aritmetica",
+        "psicologia", "historia de la humanidad", "telefonos moviles",
+        "computadoras", "automoviles", "construccion de casas",
+        "electricidad", "redes", "bases de datos"
+    )
+
     private lateinit var caja: LinearLayout
     private lateinit var ser: EditText
 
@@ -175,7 +183,7 @@ class Panel : Activity() {
         caja.addView(etiqueta(Escuela.hoy(this), Color.LTGRAY, 12f))
 
         val off = p("escuela").getStringSet("off", emptySet()) ?: emptySet()
-        for (campo in Escuela.campos()) {
+        for (campo in CAMPOS) {
             val c = CheckBox(this)
             c.text = campo
             c.setTextColor(Color.WHITE)
