@@ -6,7 +6,8 @@ import android.content.Context
  * Salida del bucle. Antes de preguntar, investiga: primero lo que ya le
  * explicaste, despues la red. Solo si no hay nada pregunta.
  *
- * La pregunta se limpia antes de buscarla: "dime que es X" se busca como X.
+ * La pregunta se limpia antes de buscarla y todo lo que encuentra se
+ * absorbe y se apunta en el dia.
  */
 object Expli {
 
@@ -36,9 +37,16 @@ object Expli {
 
         var r = Saber.responde(c, q)
         if (r == null && t != q) r = Saber.responde(c, t)
-        if (r == null) r = Busca.texto(c, q)
+        if (r == null) {
+            val web = Busca.texto(c, q)
+            if (web != null) {
+                Lengua.mete(c, web)
+                r = web
+            }
+        }
         if (r == null) return null
 
+        Escuela.aprendi(c, t)
         Tema.guarda(c, t, r)
         return r
     }
