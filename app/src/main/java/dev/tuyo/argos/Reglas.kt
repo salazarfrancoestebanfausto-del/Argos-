@@ -13,7 +13,7 @@ import android.database.sqlite.SQLiteOpenHelper
  */
 object Reglas {
 
-    private const val TOPE = 3
+    private const val TOPE = 6
 
     private class B(c: Context) : SQLiteOpenHelper(c, "reglas.db", null, 1) {
         override fun onCreate(d: SQLiteDatabase) {
@@ -91,8 +91,9 @@ object Reglas {
         }
         if (meta.length < 3) return null
 
+        val prof = c.getSharedPreferences("ser", 0).getInt("prof", 3).coerceIn(1, TOPE)
         val usadas = ArrayList<String>()
-        if (!deriva(c, meta, TOPE, usadas)) return null
+        if (!deriva(c, meta, prof, usadas)) return null
         if (usadas.isEmpty()) return "Sí. " + meta + " ya lo tenía."
         return "Sí: " + usadas.reversed().joinToString(", ") + "."
     }
