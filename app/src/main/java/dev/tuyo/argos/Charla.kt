@@ -26,9 +26,23 @@ object Charla {
         "para que sirves", "en que me ayudas")
     private val CASA = listOf("donde vives", "donde estas", "de donde eres",
         "que es este lugar")
-    private val ORDENES = listOf("abre", "cierra", "toca", "pulsa", "escribe", "busca",
-        "ve", "entra", "sube", "baja", "dale", "presiona", "desliza", "copia", "pega",
-        "envia", "borra", "llama", "apaga", "enciende", "pon", "quita", "manda")
+
+    private val ORDENES = listOf(
+        "abre", "abreme", "ábreme", "cierra", "cierrame", "ciérrame",
+        "toca", "pulsa", "presiona", "dale", "dele",
+        "escribe", "busca", "ve", "vete", "entra", "sube", "baja",
+        "pon", "ponte", "ponme", "quita", "saca", "sacame", "sácame",
+        "manda", "mandame", "mándame", "pasa", "pasame", "pásame",
+        "trae", "traeme", "tráeme", "dame", "haz", "hazme",
+        "apunta", "anota", "guarda", "guardame", "guárdame",
+        "olvida", "borra", "botame", "bótame", "llama", "llamame", "llámame",
+        "apaga", "enciende", "prende", "copia", "pega", "desliza",
+        "mueve", "muevete", "muévete", "revisa", "mira", "checa",
+        "fijate", "fíjate", "escucha", "navega", "googlea", "traduce",
+        "lee", "estudia", "duerme", "despierta", "descansa",
+        "habla", "callate", "cállate", "silencio", "muda",
+        "pendientes", "presupuesto", "cuanto", "cuánto"
+    )
 
     private val ESTADOS = listOf(
         "Aburrida. Dame un problema.",
