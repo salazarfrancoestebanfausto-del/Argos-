@@ -16,6 +16,7 @@ object Expli {
         "Otra vez con esto. Dime tú y lo guardo.",
         "Me rindo con eso. Lo dejo anotado para después."
     )
+
     private val GRACIAS = listOf(
         "Ya. Lo guardo.",
         "Ahora sí. Anotado.",
@@ -28,19 +29,15 @@ object Expli {
         if (q.length < 3) return null
         val t = Tema.terminoDe(q)
         if (t.isBlank()) return null
-
         Tema.sabe(c, t)?.let { return "Me lo explicaste: " + recorta(it) }
-
         Reglas.responde(c, frase)?.let { return it }
-
         if (!Saber.hayRed(c)) return "No tengo red ahora mismo."
-
         var r = Saber.responde(c, q)
         if (r == null && t != q) r = Saber.responde(c, t)
+        if (r == null) r = Mente.habla(c, frase)
         if (r == null) r = Modelo.responde(c, q, null)
         if (r == null) r = Busca.texto(c, q)
         if (r == null) return "Busqué y nada. " + Red.ultimo
-
         Escuela.aprendi(c, t)
         Tema.guarda(c, t, r)
         return r
@@ -66,12 +63,14 @@ object Expli {
 
     private fun limpia(t: String): String {
         var s = t.lowercase()
-            .replace(Regex("[¿?¡!.,]"), " ")
+            .replace(Regex("[¿?¡!.,]"), "")
             .replace(Regex("\\s+"), " ")
             .trim()
-        for (p in listOf("dime ", "decime ", "explicame ", "cuentame ", "hablame de ",
+        for (p in listOf(
+            "dime ", "decime ", "explicame ", "cuentame ", "hablame de ",
             "que sabes de ", "sabes de ", "que es ", "que son ", "que significa ",
-            "quien es ", "quien fue ", "sobre ")) {
+            "quien es ", "quien fue ", "sobre "
+        )) {
             if (s.startsWith(p)) {
                 s = s.substring(p.length).trim()
                 break
