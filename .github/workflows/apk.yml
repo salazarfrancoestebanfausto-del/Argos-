@@ -47,7 +47,7 @@ jobs:
           echo "===LLAVE-INICIO==="; cat argos.jks.b64; echo ""; echo "===LLAVE-FIN==="
           echo "::warning::Sin secreto. Llave nueva: guardala en KEYSTORE_B64 antes del próximo build."
 
-      - run: ./gradlew assembleRelease --no-daemon --stacktrace
+      - run: gradle assembleRelease --no-daemon --stacktrace
         env: { KS_PASS: argos123 }
 
       - uses: actions/upload-artifact@v4
