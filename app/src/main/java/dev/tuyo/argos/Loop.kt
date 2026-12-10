@@ -537,4 +537,8 @@ object Loop {
     private fun textoAOrden(t: String): String? {
         val s = t.trim()
         for (p in listOf("escribe ", "busca ", "pon ", "dicta ")) {
-  
+  if (s.length > p.length && s.startsWith(p, true)) return s.substring(p.length).trim()
+        }
+        return null
+    }
+}
