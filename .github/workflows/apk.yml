@@ -1,5 +1,13 @@
 name: apk
-on: [workflow_dispatch, push]
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
 jobs:
   b:
     runs-on: ubuntu-latest
@@ -9,31 +17,39 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v3
         with: { gradle-version: '8.7' }
+
       - name: llave
+        id: ks
+        env: { KEYSTORE_B64: '${{ secrets.KEYSTORE_B64 }}' }
         run: |
-          ok=0
-          if [ -n "${{ secrets.KEYSTORE_B64 }}" ]; then
-            echo "${{ secrets.KEYSTORE_B64 }}" \
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" \
               | sed 's/===LLAVE-\(INICIO\|FIN\)===//g' \
               | tr -cd 'A-Za-z0-9+/=' \
-              | base64 -d > app/argos.jks 2>/dev/null && ok=1 || ok=0
-            if [ "$ok" = "1" ] && ! keytool -list -keystore app/argos.jks -storepass argos123 >/dev/null 2>&1; then
-              ok=0
+              | base64 -d > app/argos.jks
+            if keytool -list -keystore app/argos.jks -storepass argos123 >/dev/null 2>&1; then
+              echo "origen=secreto" >> "$GITHUB_OUTPUT"
+            else
+              echo "::error::KEYSTORE_B64 existe pero no decodifica. Revisá el secreto."
+              exit 1
             fi
+          else
+            echo "origen=generada" >> "$GITHUB_OUTPUT"
           fi
-          if [ "$ok" = "0" ]; then
-            keytool -genkeypair -v -keystore app/argos.jks -alias argos \
-              -keyalg RSA -keysize 4096 -validity 10000 \
-              -storepass argos123 -keypass argos123 -dname "CN=Argos, O=Argos, C=MX"
-            base64 -w0 app/argos.jks > argos.jks.b64
-            echo "===LLAVE-INICIO==="
-            cat argos.jks.b64
-            echo ""
-            echo "===LLAVE-FIN==="
-            echo "::warning::Secreto inválido. Se generó llave nueva, actualiza KEYSTORE_B64."
-          fi
-      - run: gradle assembleRelease --no-daemon
+
+      - name: llave nueva
+        if: steps.ks.outputs.origen == 'generada'
+        run: |
+          keytool -genkeypair -v -keystore app/argos.jks -alias argos \
+            -keyalg RSA -keysize 4096 -validity 10000 \
+            -storepass argos123 -keypass argos123 -dname "CN=Argos, O=Argos, C=MX"
+          base64 -w0 app/argos.jks > argos.jks.b64
+          echo "===LLAVE-INICIO==="; cat argos.jks.b64; echo ""; echo "===LLAVE-FIN==="
+          echo "::warning::Sin secreto. Llave nueva: guardala en KEYSTORE_B64 antes del próximo build."
+
+      - run: ./gradlew assembleRelease --no-daemon --stacktrace
         env: { KS_PASS: argos123 }
+
       - uses: actions/upload-artifact@v4
         with: { name: argos-apk, path: app/build/outputs/apk/release/*.apk }
       - uses: actions/upload-artifact@v4
