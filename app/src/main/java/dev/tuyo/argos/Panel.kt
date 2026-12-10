@@ -23,7 +23,7 @@ import java.io.File
  * Panel. La cocina de Argos.
  *
  * Todo se guarda al escribir y al mover, sin botones de por medio. Las
- * pestanas marcan donde estas y el boton de cerrar sale al inicio.
+ * pestañas marcan dónde estás y el botón de cerrar sale al inicio.
  */
 class Panel : Activity() {
 
@@ -174,6 +174,7 @@ class Panel : Activity() {
     private fun pintaDiario() {
         val t1 = tarjeta()
         t1.addView(titulo("QUIÉN ES ELLA"))
+
         val e = EditText(this)
         e.setText(p("ser").getString("texto", ""))
         e.setTextColor(Color.WHITE)
@@ -186,6 +187,7 @@ class Panel : Activity() {
             override fun afterTextChanged(s: Editable?) {
                 p("ser").edit().putString("texto", s?.toString() ?: "").apply()
             }
+
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
         })
@@ -277,12 +279,12 @@ class Panel : Activity() {
         val inicial = p("ser").getInt(clave, porDefecto)
         s.progress = inicial
         valor.text = inicial.toString()
-
         s.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, pr: Int, u: Boolean) {
                 valor.text = pr.toString()
                 p("ser").edit().putInt(clave, pr).apply()
             }
+
             override fun onStartTrackingTouch(sb: SeekBar?) {}
             override fun onStopTrackingTouch(sb: SeekBar?) {
                 p("nina").edit()
@@ -293,9 +295,29 @@ class Panel : Activity() {
         padre.addView(s)
     }
 
+    private fun campo(padre: LinearLayout, clave: String, ejemplo: String) {
+        val e = EditText(this)
+        e.setText(p("cfg").getString(clave, ""))
+        e.setTextColor(Color.WHITE)
+        e.setHintTextColor(tenue)
+        e.hint = ejemplo
+        e.textSize = 12f
+        e.background = null
+        e.addTextChangedListener(object : TextWatcher {
+            override fun afterTextChanged(s: Editable?) {
+                p("cfg").edit().putString(clave, s?.toString() ?: "").apply()
+            }
+
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+        })
+        padre.addView(e, LinearLayout.LayoutParams(-1, -2))
+    }
+
     private fun pintaMente() {
         val tIA = tarjeta()
         tIA.addView(titulo("BOCA DE VERDAD"))
+
         val chk = CheckBox(this)
         chk.text = "Usar modelo externo"
         chk.setTextColor(Color.WHITE)
@@ -306,6 +328,14 @@ class Panel : Activity() {
         tIA.addView(chk)
         tIA.addView(nota("Apagado, contesta solo con lo suyo."))
         caja.addView(tIA)
+
+        val tM = tarjeta()
+        tM.addView(titulo("MOTOR"))
+        campo(tM, "url", "http://192.168.1.10:11434/v1/chat/completions")
+        campo(tM, "key", "local")
+        campo(tM, "modelo", "qwen2.5:14b")
+        tM.addView(nota("Vacío en URL = sin modelo. Queda la heurística sola."))
+        caja.addView(tM)
 
         val t1 = tarjeta()
         t1.addView(titulo("EN QUÉ APRENDE"))
@@ -333,6 +363,7 @@ class Panel : Activity() {
 
         val tProf = tarjeta()
         tProf.addView(titulo("PROFUNDIDAD DE DEDUCCIÓN"))
+
         val sProf = SeekBar(this)
         sProf.max = 5
         val p0 = p("ser").getInt("prof", 3)
@@ -343,6 +374,7 @@ class Panel : Activity() {
                 vProf.text = (pr + 1).toString() + " saltos"
                 p("ser").edit().putInt("prof", pr + 1).apply()
             }
+
             override fun onStartTrackingTouch(sb: SeekBar?) {}
             override fun onStopTrackingTouch(sb: SeekBar?) {}
         })
@@ -353,6 +385,7 @@ class Panel : Activity() {
 
         val t2 = tarjeta()
         t2.addView(titulo("TODO GUARDADO"))
+
         val b = Button(this)
         b.text = "Guardar y cerrar"
         b.setTextColor(fondo)
