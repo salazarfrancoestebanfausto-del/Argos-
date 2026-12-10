@@ -28,9 +28,11 @@ object Loop {
     @Volatile var corriendo = false
     var ultimaAccion = ""
     var ultimoPkg: String? = null
+
     private var ultimoId = 0L
     private var ultimoCtx = ""
     private var ultimoObj = ""
+
     private val deshacer = ArrayDeque<() -> Unit>()
     private val abiertas = HashSet<String>()
     private val vetados = HashSet<String>()
@@ -65,7 +67,6 @@ object Loop {
     private fun vozOrden(c: Context, t: String): Boolean {
         val s = t.lowercase().trim()
         if (s.isBlank()) return false
-
         val w = s.replace("á", "a").replace("é", "e").replace("í", "i")
             .replace("ó", "o").replace("ú", "u")
 
@@ -80,6 +81,7 @@ object Loop {
             }
             return true
         }
+
         if (w == "lee" || w == "lee algo") {
             Decir.say(c, "Busco algo que leer.")
             Thread {
@@ -88,18 +90,23 @@ object Loop {
             }.start()
             return true
         }
+
         if (w.startsWith("lee ")) {
-            val que = s.substringAfter(" ").trim()
+            val que = s.substringAfter("").trim()
             if (que.isNotEmpty()) {
                 Decir.say(c, "Voy a leer " + que + ".")
                 Thread {
                     val n = Gut.aprende(c, que)
-                    Decir.say(c, if (n == 0) "No encontré ese libro."
-                    else "Leí " + (n / 1000) + " mil letras.")
+                    Decir.say(
+                        c,
+                        if (n == 0) "No encontré ese libro."
+                        else "Leí " + (n / 1000) + " mil letras."
+                    )
                 }.start()
             }
             return true
         }
+
         if (w.startsWith("que sabes de ")) {
             val que = s.substringAfter(" de ").trim()
             if (que.isNotEmpty()) {
@@ -107,6 +114,7 @@ object Loop {
             }
             return true
         }
+
         if (w.startsWith("traduce ")) {
             val que = s.substringAfter(" ").trim()
             if (que.isNotEmpty()) {
@@ -123,11 +131,13 @@ object Loop {
             Decir.say(c, duda)
             return true
         }
+
         if (s == "olvida") {
             Duda.limpia(c)
             Decir.say(c, "Olvidado.")
             return true
         }
+
         if (s.startsWith("apunta ")) {
             val que = s.substringAfter(" ").trim()
             if (que.isNotEmpty()) {
@@ -136,23 +146,29 @@ object Loop {
             }
             return true
         }
+
         if (s == "pendientes" || s == "que tienes") {
             val n = Tareas.pendientes(c)
             Decir.say(c, if (n == 0) "Nada pendiente." else "$n pendientes.")
             return true
         }
+
         if (s.startsWith("navega ") || s.startsWith("busca en el navegador ")) {
             val que = s.substringAfter(" ").substringAfter("navegador ").trim()
             if (que.isNotEmpty()) {
                 Decir.say(c, "Voy a mirar " + que + ".")
                 Thread {
                     val r = Navegar.navegar(c, que)
-                    Decir.say(c, if (r == null) "No encontré nada claro."
-                    else "Esto es lo que vi: " + r)
+                    Decir.say(
+                        c,
+                        if (r == null) "No encontré nada claro."
+                        else "Esto es lo que vi: " + r
+                    )
                 }.start()
             }
             return true
         }
+
         if (s.startsWith("presupuesto ")) {
             val n = s.substringAfter(" ").trim().toIntOrNull()
             if (n != null) {
@@ -163,31 +179,37 @@ object Loop {
             }
             return true
         }
+
         if (s == "cuanto has hecho" || s == "cuanto llevas") {
             Decir.say(c, "Hice " + Limite.hechas(c) + " de " + Limite.tope(c) + ".")
             return true
         }
+
         if (s == "duerme" || s == "a dormir" || s == "descansa" || s == "duérmete") {
             Nina.dormir()
             Decir.say(c, "Descanso.")
             return true
         }
+
         if (s == "despierta" || s == "levántate" || s == "levanta") {
             Nina.despertar()
             Decir.say(c, "Aquí estoy.")
             return true
         }
+
         if (s == "cállate" || s == "silencio" || s == "muda") {
             Mouth.activo = false
             c.getSharedPreferences("cfg", 0).edit().putBoolean("voz", false).apply()
             return true
         }
+
         if (s == "habla" || s == "voz") {
             Mouth.activo = true
             c.getSharedPreferences("cfg", 0).edit().putBoolean("voz", true).apply()
             Decir.say(c, "Hablo.")
             return true
         }
+
         return false
     }
 
@@ -220,8 +242,8 @@ object Loop {
         val meta = t.lowercase()
             .split(Regex("[^a-zñáéíóúü]+"))
             .filter { it.length > 3 && it != "argos" }
-
         var pendiente = textoAOrden(t)
+
         corriendo = true
         deshacer.clear()
         abiertas.clear()
@@ -253,7 +275,8 @@ object Loop {
 
                     val fg = hand.fg()
                     if (fg != null && fg != PROPIO && fg !in abiertas &&
-                        !Ajustes.esInicio(c, fg) && !Ajustes.dejaPasar(c, fg)) {
+                        !Ajustes.esInicio(c, fg) && !Ajustes.dejaPasar(c, fg)
+                    ) {
                         violaciones++
                         if (violaciones >= 2) {
                             decir("app no permitida: " + fg)
@@ -285,8 +308,11 @@ object Loop {
                             ultimoObj = ""
                             val per = Consentimiento.personalApp(fg)
                             decir("plan conocido de " + m.pasos.size + " pasos")
-                            Decir.say(c, if (per) "Es personal. Voy paso a paso."
-                            else "Ya sé cómo. Voy con " + m.pasos.size + " pasos.")
+                            Decir.say(
+                                c,
+                                if (per) "Es personal. Voy paso a paso."
+                                else "Ya sé cómo. Voy con " + m.pasos.size + " pasos."
+                            )
                             val fallo = Macro.juega(c, m, per)
                             if (fallo < 0) {
                                 Macro.premia(c, m.id)
@@ -313,6 +339,7 @@ object Loop {
                         Decir.say(c, "No puedo leer esta pantalla.")
                         break
                     }
+
                     val sig = Diario.firma(antes)
                     val ctx = Diario.contexto(fg, sig)
                     val nuevo = Valor.ancho(c, ctx) == 0
@@ -352,8 +379,9 @@ object Loop {
                         continue
                     }
 
-                    val elegido = Eleccion.elige(c, ctx, cands, t, fg, nuevo, erratica, vetados)
+                    val elegido = Decision.elige(c, ctx, cands, t, fg, nuevo, erratica, vetados)
                         ?: break
+
                     val a = Action("tap", elegido.x, elegido.y, elegido.texto, fg ?: "")
                     decir("› " + a.describe() + " «" + elegido.texto.take(24) + "»")
                     if (!permiso(h, c, a)) { decir("negado"); Decir.say(c, "Negado."); break }
@@ -370,7 +398,6 @@ object Loop {
                     val m = c.resources.displayMetrics
                     val previo = hand.ultimoToque
                     deshacer.addFirst { Hand.inst?.back() }
-
                     val porNodo = elegido.texto.isNotBlank() && hand.tocarTexto(elegido.texto)
                     if (!porNodo) {
                         hand.tap(
@@ -399,17 +426,16 @@ object Loop {
                     } else {
                         sinEfecto++
                         fallos++
+                        Decision.castiga(ctx)
                         Diario.marca(c, id, -1, ms)
                         Valor.refuerza(c, ctx, elegido.clave, -1)
                         decir("sin efecto")
-
                         val queja = Defecto.revisa(c, sig, fallos, ms, vetados.size, nuevo)
                         if (queja != null) {
                             erratica = true
                             Nina.animo(1)
                             Decir.say(c, queja)
                         }
-
                         if (sinEfecto >= 2) {
                             decir("la pantalla no reacciona")
                             if (queja == null) Decir.say(c, "La pantalla no reacciona.")
@@ -435,7 +461,8 @@ object Loop {
                     val limpios = crudos.mapNotNull {
                         val x = it.split("|")
                         if (x.size >= 2 && (x[0] == "tap" || x[0] == "type") && x[1].isNotBlank())
-                            x[0] + "|" + x[1] + "|0|0" else null
+                            x[0] + "|" + x[1] + "|0|0"
+                        else null
                     }
                     Macro.guarda(c, ultimoPkg, sigUltima, meta, limpios)
                 }
@@ -510,8 +537,4 @@ object Loop {
     private fun textoAOrden(t: String): String? {
         val s = t.trim()
         for (p in listOf("escribe ", "busca ", "pon ", "dicta ")) {
-            if (s.length > p.length && s.startsWith(p, true)) return s.substring(p.length).trim()
-        }
-        return null
-    }
-}
+  
